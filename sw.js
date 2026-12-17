@@ -1,50 +1,33 @@
-const CACHE_NAME = 'fluxo-v10';
-
-self.addEventListener('install', e => {
-  self.skipWaiting();
+/* Cache only this project on the shared GitHub Pages origin. */
+const PREFIX = 'controle-financeiro-2-fluxo-';
+const CACHE_NAME = PREFIX + '20261217-1';
+const scope = new URL(self.registration.scope);
+const core = ['', 'index.html', 'login.html', 'fluxo-cards.html', 'manifest.webmanifest',
+  'finance-assistant-parser.js', 'finance-assistant-controller.js', 'finance-assistant-ledger.js',
+  'finance-assistant-ui.js', 'finance-assistant.css', 'finance-data-guard.js'].map(path => new URL(path,scope).href);
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(core)).then(() => self.skipWaiting()));
 });
-
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    ).then(() => clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys
+    .filter(key => key !== CACHE_NAME && (key.startsWith(PREFIX) || key === 'fluxo-v10'))
+    .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || !url.protocol.startsWith('http')) return;
-
-  /* Navegação (o HTML do app): rede primeiro, cache apenas como fallback offline.
-     Assim as atualizações do site aparecem no primeiro carregamento seguinte,
-     sem precisar de dois F5. */
-  if (e.request.mode === 'navigate') {
-    e.respondWith(
-      fetch(e.request).then(response => {
-        if (response && response.status === 200 && url.origin === self.location.origin) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(e.request, clone));
-        }
-        return response;
-      }).catch(() =>
-        caches.match(e.request).then(c => c || caches.match('./index.html'))
-      )
-    );
-    return;
-  }
-
-  /* Demais recursos: stale-while-revalidate (resposta rápida + atualização em 2º plano) */
-  e.respondWith(
-    caches.match(e.request).then(cached => {
-      const fetchPromise = fetch(e.request).then(response => {
-        if (response && response.status === 200 && url.origin === self.location.origin) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(e.request, clone));
-        }
-        return response;
-      }).catch(() => cached);
-      return cached || fetchPromise;
-    })
-  );
+self.addEventListener('fetch', event => {
+  const req=event.request, url=new URL(req.url);
+  if(req.method!=='GET' || url.origin!==scope.origin || !url.pathname.startsWith(scope.pathname) ||
+    !['document','script','style','image','manifest'].includes(req.destination))return;
+  event.respondWith((async () => {
+    const cache=await caches.open(CACHE_NAME);
+    try {
+      const fresh=await fetch(req);
+      if(fresh.ok && fresh.type==='basic' && !fresh.redirected) {
+        try { await cache.put(req,fresh.clone()); } catch (_) { /* Quota: keep the network response. */ }
+      }
+      return fresh;
+    } catch (_) {
+      const cached=await cache.match(req,{ignoreSearch:true});
+      return cached||new Response('Offline. Reabra o Fluxo com uma conexão.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+    }
+  })());
 });
