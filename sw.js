@@ -1,10 +1,10 @@
 /* Cache only this project on the shared GitHub Pages origin. */
 const PREFIX = 'controle-financeiro-2-fluxo-';
-const CACHE_NAME = PREFIX + '20261217-1';
+const CACHE_NAME = PREFIX + '20261217-3';
 const scope = new URL(self.registration.scope);
 const core = ['', 'index.html', 'login.html', 'fluxo-cards.html', 'manifest.webmanifest',
-  'finance-assistant-parser.js', 'finance-assistant-controller.js', 'finance-assistant-ledger.js',
-  'finance-assistant-ui.js', 'finance-assistant.css', 'finance-data-guard.js'].map(path => new URL(path,scope).href);
+  'finance-assistant-parser.js', 'finance-assistant-help.js', 'finance-assistant-controller.js', 'finance-assistant-ledger.js',
+  'finance-assistant-ui.js', 'finance-assistant-model.js', 'finance-assistant-model-worker.js', 'finance-assistant.css', 'finance-data-guard.js'].map(path => new URL(path,scope).href);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(core)).then(() => self.skipWaiting()));
 });
@@ -16,7 +16,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req=event.request, url=new URL(req.url);
   if(req.method!=='GET' || url.origin!==scope.origin || !url.pathname.startsWith(scope.pathname) ||
-    !['document','script','style','image','manifest'].includes(req.destination))return;
+    !['document','script','style','image','manifest','worker'].includes(req.destination))return;
   event.respondWith((async () => {
     const cache=await caches.open(CACHE_NAME);
     try {

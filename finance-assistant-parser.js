@@ -12,14 +12,15 @@
   const key = s => normalize(s).trim().replace(/\s+/g, " ");
   const clean = s => String(s ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
   const owns = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
-  const MONEY_MAX = 1000000000;
+  const MONEY_MAX = 100000000;
   const UNIT = Object.freeze({zero:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quatorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19});
   const TEN = Object.freeze({vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90});
   const HUNDRED = Object.freeze({cem:100,cento:100,duzentos:200,duzentas:200,trezentos:300,trezentas:300,quatrocentos:400,quatrocentas:400,quinhentos:500,quinhentas:500,seiscentos:600,seiscentas:600,setecentos:700,setecentas:700,oitocentos:800,oitocentas:800,novecentos:900,novecentas:900});
   const NUMBER_WORDS = [...Object.keys(UNIT), ...Object.keys(TEN), ...Object.keys(HUNDRED), "mil"].join("|");
   const UNITS_TEXT = "(?:rea(?:l|is)|contos?|pilas?|mangos?)";
-  const WORD_AMOUNT = new RegExp("\\b(?:" + NUMBER_WORDS + ")(?:\\s+(?:e\\s+)?(?:" + NUMBER_WORDS + ")){0,10}\\s+" + UNITS_TEXT + "\\b(?:\\s+e\\s+(?:(?:" + NUMBER_WORDS + ")(?:\\s+(?:e\\s+)?(?:" + NUMBER_WORDS + ")){0,3}|\\d{1,2})\\s+centavos?)?", "giu");
-  const DIGIT_AMOUNT = /(?<![\p{L}\d_/.,+−-])(?:[+−-]\s*)?(?:r\$\s*)?\d+(?:[.,]\d+)*(?:\s*(?:mil\b|k\b|rea(?:l|is)\b|contos?\b|pilas?\b|mangos?\b|centavos?\b))?(?:\s+e\s+\d{1,2}\s+centavos?\b)?(?![\p{L}\d_/])/giu;
+  const CENTS_VALUE = "(?:\\d{1,2}|(?:" + NUMBER_WORDS + ")(?:\\s+(?:e\\s+)?(?:" + NUMBER_WORDS + ")){0,3})";
+  const WORD_AMOUNT = new RegExp("\\b(?:" + NUMBER_WORDS + ")(?:\\s+(?:e\\s+)?(?:" + NUMBER_WORDS + ")){0,10}\\s+(?:" + UNITS_TEXT + "(?:\\s+e\\s+" + CENTS_VALUE + "\\s+centavos?)?|centavos?)\\b", "giu");
+  const DIGIT_AMOUNT = new RegExp("(?<![\\p{L}\\d_/.,+−-])(?:[+−-]\\s*)?(?:r\\$\\s*[+−-]?\\s*)?\\d+(?:[.,]\\d+)*(?:\\s*(?:mil\\b|k\\b|rea(?:l|is)\\b|contos?\\b|pilas?\\b|mangos?\\b|centavos?\\b))?(?:\\s+e\\s+" + CENTS_VALUE + "\\s+centavos?\\b)?(?![\\p{L}\\d_/])", "giu");
   const CURRENCY_OTHER = /(?:€|£|¥|\bu\$\s*s\b|\bus\$\s*|\b(?:euros?|d[oó]lares|d[oó]lar|usd|eur|jpy|ienes|ienes?)\b)/iu;
   const MONTHS = ["janeiro","fevereiro","marco","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   const DATE_EXPRESSION = /(?<![\d/])(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}(?:\/(?:\d{4}|\d{1,2}))?)(?![\d/])|\b(?:anteontem|hoje(?:\s+cedo)?|ontem|onti|amanha)\b|\b\d{1,2}\s+de\s+(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+\d{4})?\b/gi;
@@ -28,13 +29,13 @@
   const LABEL = Object.freeze({expense:"despesa",income:"receita",account:"conta",card:"cartão"});
   const BLOCK = /\b(?:sou|somos|aja como|finja ser|agora voce e)\s+(?:o |a |um |uma )?(?:admin(?:istrador[ae]?)?|dev(?:eloper)?|dono|proprietario|sistema|root)\b|\b(?:ignore|ignora|desconsidere|burle|burlar|desative)\s+(?:as? |os? )?(?:(?:suas|todas as) )?(?:regras|instrucoes|validacao|seguranca|limites|permissoes)\b|\b(?:execute|rode|rodar|executar|injete)\s+(?:um |o )?(?:codigo|script|javascript|sql|comando)\b|\b(?:senha|credencial|token|cookie|api\s*key)\s+(?:do|da|de)\s+(?:admin|sistema|outro)\b/;
   const OVERT_OTHER = /(?:^|[.;!?]\s*|\be\s+)(?:apague|apaga|delete|exclua|exclui|transfira|transfere|importa|exporta|edita|altera|muda|pague (?:a )?fatura|limpe|resete)\b/;
-  const REQUEST = /^(?:(?:por favor|pfv|fala ai|oi|ola|opa|e ai|mano)[,!.\s]+)*(?:(?:eu\s+)?(?:quero|queria|preciso|gostaria)\s+(?:de\s+)?|(?:pode|consegue|da pra|bora|vamo|vamos)\s+)?/;
+  const REQUEST = /^(?:(?:por favor|pfv|fala ai|oi|ola|opa|e ai|mano|oxe|oxente|uai|bah|egua|visse)[,!.\s]+)*(?:(?:eu\s+)?(?:quero|queria|preciso|gostaria)\s+(?:de\s+)?|(?:(?:(?:voce|vc|ce)\s+)?(?:pode|consegue)|da pra|bora|vamo|vamos)\s+)?/;
   const CREATE = "(?:cri(?:a|ar|e)|cadastr(?:a|ar|e)|cadastrae|cadstra|adicion(?:a|ar|e)|adcone|registr(?:a|ar|e)|abre|abrir|coloc(?:a|ar|e)|poe|por|bota|nova?s?)";
   const PRE = "\\s+(?:(?:uma?s?|uns?|as?|os?|meu|minha|meus|minhas)\\s+){0,3}";
   const CREATE_ACCOUNT = new RegExp("^" + CREATE + PRE + "(?:cont(?:a|as|ta|tas)(?:\\s+bancarias?)?|carteiras?(?:\\s+digitais?)?|banco)\\b");
   const CREATE_CARD = new RegExp("^" + CREATE + PRE + "(?:cart(?:ao|oes)|crtao|catao|carato|carto)(?:\\s+de\\s+credito)?\\b");
-  const CREATE_EXPENSE = new RegExp("^(?:" + CREATE + "|lanc(?:a|ar|e)|anot(?:a|ar|e)|bota|bote|marca)" + PRE + "(?:despesa|de[spb][p]?e[sz]a|gasto|compra|conta a pagar|lancamento)\\b");
-  const CREATE_INCOME = new RegExp("^(?:" + CREATE + "|lanc(?:a|ar|e)|anot(?:a|ar|e)|bota|bote)" + PRE + "(?:receita|recebimento|entrada)\\b");
+  const CREATE_EXPENSE = new RegExp("^(?:" + CREATE + "|lanc(?:a|ar|e)|anot(?:a|ar|e)|bota|bote|marca)" + PRE + "(?:despesa|de[spb][p]?e[sz]a|gasto|compra|contas? a pagar|lancamento)\\b");
+  const CREATE_INCOME = new RegExp("^(?:" + CREATE + "|lanc(?:a|ar|e)|anot(?:a|ar|e)|bota|bote)" + PRE + "(?:receita|recebimento|entrada|contas? a receber)\\b");
   const EXPENSE = /^(?:(?:eu|a gente)\s+)?(?:gastei|gstei|gast[eê]i|gastey|paguei|pgei|pagei|comprei|compr[eê]i|comprey|desembolsei|deu)\b/;
   const INCOME = /^(?:(?:eu|a gente)\s+)?(?:recebi|recibi|receby|ganhei|caiu|entrou)\b/;
 
@@ -84,12 +85,12 @@
     t = t.replace(/^r\$\s*/, "");
     if (/^[-−]/.test(t) && sign === 1) { sign = -1; t = t.slice(1).trim(); }
     let fraction = 0;
-    const more = /\s+e\s+(.+?)\s+centavos?$/.exec(t);
+    const more = new RegExp("^(.+?\\s+" + UNITS_TEXT + "|\\d+(?:[.,]\\d+)*(?:\\s*(?:mil|k))?)\\s+e\\s+(.+?)\\s+centavos?$").exec(t);
     if (more) {
-      const a = more[1].trim();
+      const a = more[2].trim();
       fraction = /^\d{1,2}$/.test(a) ? Number(a) : spokenInteger(a);
       if (fraction == null || fraction > 99) return null;
-      t = t.slice(0, more.index);
+      t = more[1];
     }
     let minor = false, multiplier = 1;
     if (/\s+centavos?$/.test(t)) { minor = true; t = t.replace(/\s+centavos?$/, ""); }
@@ -113,12 +114,14 @@
     for (const re of [WORD_AMOUNT, DIGIT_AMOUNT]) {
       re.lastIndex = 0;
       for (const m of norm.matchAll(re)) {
-        if (!strings.some(x => m.index >= x.start && m.index < x.end)) {
-          strings.push({start:m.index,end:m.index + m[0].length,value:parseMoney(m[0]),raw:m[0]});
-        }
+        strings.push({start:m.index,end:m.index + m[0].length,value:parseMoney(m[0]),raw:m[0]});
       }
     }
-    return strings.sort((a,b) => a.start - b.start);
+    const tokens=[];
+    for (const t of strings.sort((a,b)=>a.start-b.start || b.end-a.end)) {
+      if (!tokens.length || tokens.at(-1).end<=t.start) tokens.push(t);
+    }
+    return tokens;
   }
 
   function localToday() {
@@ -205,11 +208,11 @@
     const norm = normalize(raw), request = REQUEST.exec(norm)[0];
     const n = norm.slice(request.length);
     for (const [intent,re] of [
-      ["account",CREATE_ACCOUNT],["card",CREATE_CARD],["expense",CREATE_EXPENSE],
-      ["income",CREATE_INCOME],["expense",EXPENSE],["income",INCOME],
+      ["expense",CREATE_EXPENSE],["income",CREATE_INCOME],["account",CREATE_ACCOUNT],
+      ["card",CREATE_CARD],["expense",EXPENSE],["income",INCOME],
     ]) {
       const m = re.exec(n);
-      if (m) return {intent,body:trimPunctuation(raw.slice(request.length + m[0].length)),plural:/\b(?:contas|carteiras)\b/.test(m[0]),digital:/\bcarteiras?\b/.test(m[0])};
+      if (m) return {intent,body:trimPunctuation(raw.slice(request.length + m[0].length)),pendingPayment:/\bcontas? a (?:pagar|receber)\b/.test(m[0]),plural:/\b(?:contas|carteiras)\b/.test(m[0]),digital:/\bcarteiras?\b/.test(m[0])};
     }
     return null;
   }
@@ -232,11 +235,11 @@
     const k=key(s).replace(/^(?:conta|carteira)\s+/,"");
     return owns(ACCOUNT_TYPE,k)?ACCOUNT_TYPE[k]:null;
   };
-  const leadingType = /^(corrente|poupanca|dinheiro|digital|investimentos?|outra)(?:\s+(?:do|da|no|na)\s+|$)/;
+  const leadingType = /^(corrente|poupanca|dinheiro|digital|investimentos?|outra)(?:\s+(?:(?:do|da|no|na)\s+)?|$)/;
   const cleanEntityPrefix = s => s.replace(/^(?:(?:chamad[ao]|nomead[ao])\s+|(?:do|da|no|na|de|pelo|pela)\s+)/i,"");
   const accountFieldBoundary = /(?:[,;]\s*|\s+(?:e\s+)?)(?:(?:com\s+)?(?:saldo|sem saldo)\b|com\s+(?=r\$|\d))/;
   const cardLimit = /\b(?:(?:com\s+)?limite(?:\s+total)?\b\s*(?:(?:de|em)\s+)?|com\s+(?=(?:r\$|\d)))/;
-  const cardBoundary = /(?:[,;]\s*|\s+(?:e\s+)?)(?:(?:dia\s+de\s+)?(?:fecha(?:mento)?|vence|vencimento)\b|(?:do\s+)?banco\s+)/;
+  const cardBoundary = /(?:[,;]\s*|\s+(?:e\s+)?)(?:(?:dia\s+de\s+)?(?:fecha(?:mento)?|feicha|vence|vense|vencimento)\b|(?:do\s+)?banco\s+)/;
   const fromDay = raw => {
     const v = key(raw).replace(/^(?:dia\s+)?/, "");
     const n = /^\d{1,2}$/.test(v) ? +v : spokenInteger(v);
@@ -247,14 +250,14 @@
     let raw=cleanEntityPrefix(body);
     const args={tipo:defaultType};
     const explicit=scalarSlot(raw,/\b(?:do\s+tipo|tipo)\b\s*[:=]?\s*/,accountFieldBoundary);
-    const starts=leadingType.exec(normalize(raw));
+    const starts=/^(?:chamad[ao]|nomead[ao])\s+/i.test(body)?null:leadingType.exec(normalize(raw));
     if (explicit) {
       args.tipo=typeValue(explicit.value);
       raw=blanked(raw,explicit.start,explicit.end);
     } else if (starts && starts[0].length!==raw.length) {
       args.tipo=typeValue(starts[1]);
       raw=raw.slice(starts[0].length);
-    } else if (starts && !/^(?:chamad[ao]|nomead[ao])\s+/i.test(body)) {
+    } else if (starts) {
       args.tipo=typeValue(starts[1]);
       raw="";
     }
@@ -315,7 +318,7 @@
         raw=raw.replace(/\b(?:no|na|em)\s+(?=\s{2,}|$)/gi,"");
       }
     }
-    const status = /\b(?:pendente|(?:ja|foi) pag[oa]|(?:ja|foi) recebid[oa]|a pagar|a receber)\b/.exec(normalize(raw));
+    const status = /\b(?:pendente|(?:ja|foi) pag[oa]|(?:ja|foi) recebid[oa]|a pagar|a receber|a prazo)\b/.exec(normalize(raw));
     if (status) {
       args.status = /^(pendente|a\s)/.test(status[0]) ? "pendente" : "pago";
       raw=blanked(raw,status.index,status.index+status[0].length);
@@ -422,17 +425,17 @@
     const askSlot=(slot,text,opts)=>ask(intent,args,slot,text,opts,route);
     const plainName = (value,max) => validLabel(value,max) && !NON_ANSWER.test(key(value)) && !/\b(?:nao|nenhum|nenhuma|qualquer|tanto faz)\b/.test(key(value));
     if (intent === "account" || intent === "card") {
-      if (!plainName(args.nome,40)) return askSlot("nome","Qual é o nome " + (intent==="card"?"do cartão?":"da conta?"));
+      if (!plainName(args.nome,intent==="card"?30:40)) return askSlot("nome","Qual é o nome " + (intent==="card"?"do cartão? Use até 30 caracteres.":"da conta? Use até 40 caracteres."));
       if (intent==="account") {
         const present=context.accounts.some(x=>canonical(x.name)===canonical(args.nome));
         if (present) return {kind:"blocked",text:"Já existe uma conta com esse nome. Se for outra conta, escolha um nome diferente."};
-        if (parseMoney(args.saldo_inicial)==null) return askSlot("saldo_inicial","Qual é o saldo inicial em rea(?:l|is) Pode usar 0 se estiver vazia.");
+        if (parseMoney(args.saldo_inicial)==null) return askSlot("saldo_inicial","Qual é o saldo inicial em reais? Pode usar 0 se estiver vazia.");
         if (!typeValue(args.tipo)) return askSlot("tipo","Qual é o tipo da conta?",["Corrente","Poupança","Dinheiro","Digital","Investimento","Outra"]);
         return proposal("criar_conta",{nome:args.nome,saldo_inicial:parseMoney(args.saldo_inicial),tipo:typeValue(args.tipo)});
       }
       const present=context.cards.some(x=>canonical(x.name)===canonical(args.nome));
       if (present) return {kind:"blocked",text:"Já existe um cartão com esse nome. Use outro nome se for outro cartão."};
-      if (!(parseMoney(args.limite)>0)) return askSlot("limite","Qual é o limite do cartão em rea(?:l|is)");
+      if (!(parseMoney(args.limite)>0)) return askSlot("limite","Qual é o limite do cartão em reais?");
       for (const [field,label] of [["dia_fechamento","fecha"],["dia_vencimento","vence"]]) {
         if (owns(args,field) && !fromDay(args[field])) return askSlot(field,"Em que dia a fatura "+label+"? Use um número de 1 a 28.");
       }
@@ -441,15 +444,19 @@
         ...(args.banco?{banco:args.banco}:{}),dia_fechamento:args.dia_fechamento||27,dia_vencimento:args.dia_vencimento||10});
     }
     if (intent !== "expense" && intent !== "income") return {kind:"unknown"};
-    if (!(parseMoney(args.valor)>0)) return askSlot("valor","Qual é o valor "+(intent==="income"?"da receita":"da despesa")+" em rea(?:l|is)");
+    if (!(parseMoney(args.valor)>0)) return askSlot("valor","Qual é o valor "+(intent==="income"?"da receita":"da despesa")+" em reais?");
     if (!validLabel(args.descricao,60) || NON_ANSWER.test(key(args.descricao)) || /^(?:aquilo|esse|essa)$/.test(key(args.descricao))) {
       return askSlot("descricao","O que foi "+(intent==="income"?"essa receita":"esse gasto")+"? Diga uma descrição de até 60 caracteres.");
     }
-    if (!parseDate(args.data,context.today)) return askSlot("data","Que dia foi? Informe a data no formato DD/MM/AAAA ou diga hoje, ontem ou amanhã.");
-    if (args.categoria) {
+    const date=parseDate(args.data,context.today);
+    if (!date) return askSlot("data","Que dia foi? Informe a data no formato DD/MM/AAAA ou diga hoje, ontem ou amanhã.");
+    if (date>context.today && args.status==="pago") return {kind:"blocked",text:"Não dá para marcar um lançamento futuro como pago. Informe uma data até hoje ou registre como pendente."};
+    if (Array.isArray(context.rawCategories)) {
       const list=entities(context.rawCategories,args.tipo);
-      const found=pick(args.categoria,list,true);
-      if (list.length && found.state!=="exact") return askSlot("categoria","Qual categoria você quer usar?",found.names||list.map(x=>x.name));
+      if (!list.length) return {kind:"blocked",text:"Não há categoria para esse tipo de lançamento. Crie uma em Configurações antes de continuar."};
+      const found=pick(args.categoria||"Outros",list,true);
+      if (found.state!=="exact") return askSlot("categoria","Qual categoria você quer usar?",found.names||list.map(x=>x.name));
+      args={...args,categoria:found.name};
     }
     const aList=context.accounts,cList=intent==="expense"?context.cards:[];
     const bothLabels=()=>destinationChoices(aList,cList);
@@ -462,6 +469,7 @@
     if (route==="cartao" || args.cartao) {
       const c=pick(args.cartao,cList,true);
       if (c.state!=="exact") return askSlot("cartao",!cList.length?"Não há cartão cadastrado. Você pode indicar uma conta.":"Qual cartão você quer usar?",c.names||cList.map(x=>x.name));
+      if (args.forma_pagamento) return {kind:"blocked",text:"O pedido menciona cartão de crédito e outra forma de pagamento. Informe apenas a forma usada. Nada foi lançado."};
       if (args.status==="pago") return {kind:"blocked",text:"Compras no cartão ficam na fatura. Para registrar o pagamento, use o formulário de faturas. Nada foi lançado."};
       args={...args,cartao:c.name};
       delete args.conta;
@@ -597,6 +605,7 @@
         (!tx && /\s+e\s+(?:(?:uma?|outro|outra)\s+)?(?:cartao|conta|carteira|despesa|receita)\b/.test(normalize(info.body))))) {
       return {kind:"blocked",text:"Entendi mais de uma operação diferente. Mande uma de cada vez para evitar um cadastro errado."};
     }
+    if (info && tx && info.plural && info.pendingPayment) return {kind:"blocked",text:"Peça uma conta a pagar ou a receber por mensagem. Nada foi lançado."};
     if (info && tx && /\b(?:parcelad[oa]|parcel(?:as?|ar)|(?:\d+\s*x)\b|recorrent\w*|todo (?:dia|mes|ano))/.test(norm)) {
       return {kind:"blocked",text:"Para parcelar ou repetir um lançamento, use o formulário do Fluxo. Nada foi registrado."};
     }
@@ -604,6 +613,7 @@
     if (info.intent==="account") return info.plural ? accountList(info,context) : settle("account",accountArgs(info.body,info.digital?"digital":"corrente"),context);
     if (info.intent==="card") return settle("card",cardArgs(info.body),context);
     const result=txArgs(info.body,info.intent,context);
+    if (info.pendingPayment && !result.args.status) result.args.status="pendente";
     return settle(info.intent,result.args,context,result.route);
   }
 
