@@ -238,3 +238,8 @@
   color: #0b271d;
   background: var(--brand-ink, #5adbaa);
 }
+
+/* Conversational model is optional; the lightweight finance tools remain available. */
+.fa-model-bar { display:flex; flex:0 0 auto; flex-wrap:wrap; gap:6px 10px; align-items:center; padding:8px 14px; border-bottom:1px solid var(--fa-line); background:var(--fa-subtle); }
+.fa-model-bar .fa-chip { flex:0 0 auto; font-size:.75rem; min-block-size:32px; padding:5px 8px; }
+.fa-model-note { flex:1 1 12ch; color:var(--fa-muted); font-size:.72rem; line-height:1.3; }

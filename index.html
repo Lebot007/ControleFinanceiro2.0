@@ -2,7 +2,7 @@
 <html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5JiQgOuNurDK3TIZx/uqu6K3rPgq/zgMUY4a26AoNJE=' 'sha256-VOvko1mNrNnjcKMk01OpUmgllRVBTqBesqc3MeQoRhQ=' 'sha256-1A+3ahK/5qe/t1/zltbBvyPwR1ebtWsPL79CW1CtZk8='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5JiQgOuNurDK3TIZx/uqu6K3rPgq/zgMUY4a26AoNJE=' 'sha256-b3z/6fcNh5JSHcqs1QTdSNZ6R46clkllIk5IxY6UDbk=' 'sha256-wipDA9otKrR9bUmnPnEtKkeZDSajxjj64uFhwLU5Sq4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <style>html{background:#f1f3ee;color-scheme:light}html[data-theme="dark"]{background:#0c1310;color-scheme:dark}</style>
 <script>
 try{
@@ -230,7 +230,8 @@ tr:hover .row-actions{opacity:1}@media (hover:none){.row-actions{opacity:1}}
 .quick-item{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 12px;border:1px solid var(--line);border-radius:15px;background:var(--surface2);font-weight:600;font-size:13px;transition:all .18s;text-align:center}
 .quick-item:hover{border-color:var(--brand);background:var(--brand-soft);transform:translateY(-3px)}
 .quick-item .qi{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:var(--surface);color:var(--brand);box-shadow:var(--shadow)}
-#onboard{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(150deg,#0b2b21 0%,#0e4433 60%,#0c5a42 130%)}
+#onboard{position:fixed;inset:0;z-index:300;display:flex;align-items:safe center;justify-content:center;padding:20px;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;overflow:auto;background:linear-gradient(150deg,#0b2b21 0%,#0e4433 60%,#0c5a42 130%)}
+#onboard:not([open]){display:none}
 #onboard::before{content:"";position:absolute;inset:0;background:radial-gradient(600px 400px at 80% 10%, rgba(31,196,141,.25), transparent 60%),radial-gradient(500px 400px at 10% 90%, rgba(217,142,31,.14), transparent 55%)}
 .ob-card{position:relative;max-width:640px;color:#eaf5ef;text-align:center}
 .ob-card .brand-mark{width:64px;height:64px;border-radius:20px;margin:0 auto 22px;font-size:30px}
@@ -270,14 +271,25 @@ tr:hover .row-actions{opacity:1}@media (hover:none){.row-actions{opacity:1}}
 .inv-row .iv-n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scrim{position:fixed;inset:0;background:rgba(8,20,15,.5);z-index:59;opacity:0;pointer-events:none;transition:opacity .25s}
 .print-only{display:none}
+@media (max-width:1160px){
+#search-results{right:auto;width:100%;min-width:min(224px,calc(100vw - 72px))}
+.sr-item svg{flex:none}
+.sr-item span,.sr-item small{min-width:0;overflow-wrap:anywhere}
+.sr-item small{white-space:normal;text-align:right}
+}
+@media (min-width:641px) and (max-width:1160px){
+#topbar .fa-trigger-label,#btn-install .ilbl{display:none}
+#topbar .fa-trigger{min-inline-size:44px;padding-inline:10px}
+#btn-install{padding:6px 9px}
+}
 @media (max-width:960px){
-#sidebar{transform:translateX(-105%)}#sidebar.open{transform:none;box-shadow:var(--shadow-lg)}
+#sidebar{transform:translateX(-105%);visibility:hidden}#sidebar.open{transform:none;visibility:visible;box-shadow:var(--shadow-lg)}
 #scrim.on{opacity:1;pointer-events:auto}#main{margin-left:0}#btn-menu{display:inline-grid}#fab{display:grid}#btn-new-top{display:none}
 .kpis{grid-template-columns:repeat(2,1fr)!important}.charts-2{grid-template-columns:1fr!important}
 }
 @media (max-width:640px){
 #view{padding:18px 14px 100px}#topbar{padding:10px 12px;gap:8px}#page-title{display:none}.grid2{grid-template-columns:1fr}
-#btn-install .ilbl{display:none}#btn-install{padding:6px 9px}#btn-lock{display:none}
+#btn-install .ilbl{display:none}#btn-install{padding:6px 9px}#global-search{padding-inline:29px 7px}
 .kpis{grid-template-columns:1fr 1fr!important;gap:10px}.kpi .k-val{font-size:18px}.hero-balance{padding:20px 18px}
 .hero-balance .hb-side{margin-left:0;width:100%;gap:16px}.bill{flex-wrap:wrap;gap:10px;padding:12px 14px}
 .bill .b-mid{flex:1 1 170px}.bill .b-val{margin-left:auto}.bill .row-actions{width:100%;justify-content:flex-end}
@@ -318,7 +330,7 @@ body{background:#fff}#main{margin:0}#view{padding:0;max-width:none;animation:non
 <div id="scrim"></div>
 <div id="main">
 <header id="topbar">
-<button class="icon-btn" id="btn-menu" aria-label="Abrir menu"></button>
+<button class="icon-btn" id="btn-menu" type="button" aria-label="Menu principal" aria-controls="sidebar" aria-expanded="false"></button>
 <div id="page-title">Visão geral</div>
 <div id="searchbox"><span id="search-ic"></span>
 <input id="global-search" type="search" placeholder="Pesquisar lançamentos, contas, cartões…  ( / )" autocomplete="off" aria-label="Pesquisar">
@@ -747,6 +759,24 @@ el.indeterminate = n>0 && n<ids.length;
 });
 }
 /* ---------- 4. Recorrências e parcelas ---------- */
+function recurrencePlan(freq,endMode,everyRaw,countRaw,endDate,start){
+const every=freq==='dias'?Number(everyRaw):1;
+const count=endMode==='count'?Number(countRaw):null;
+if(!Number.isSafeInteger(every)||every<1||every>365)throw new Error('Informe um intervalo inteiro de 1 a 365 dias.');
+if(count!==null&&(!Number.isSafeInteger(count)||count<1||count>1200))throw new Error('Informe de 1 a 1.200 ocorrências (número inteiro).');
+if(endMode==='date'&&(!validDate(endDate)||endDate<start))throw new Error('Informe uma data final igual ou posterior ao início.');
+return {freq,endMode,every,endDate:endMode==='date'?endDate:null,count};
+}
+function nextScheduleDate(start,freq,every,today){
+if(start>=today)return start;
+const monthBased=freq==='mensal'||freq==='anual';
+const step=every*(freq==='anual'?12:freq==='semanal'?7:1);
+const elapsed=monthBased?(Number(today.slice(0,4))-Number(start.slice(0,4)))*12+Number(today.slice(5,7))-Number(start.slice(5,7)):Math.round((fromISO(today)-fromISO(start))/86400000);
+const i=Math.floor(elapsed/step);
+const dateAt=n=>monthBased?addMonths(start,n*step):addDays(start,n*step);
+const nearest=dateAt(i);
+return nearest<today?dateAt(i+1):nearest;
+}
 function advanceDate(iso, freq, every, start){
 every = Math.max(1, Math.trunc(+every)||1);
 const anchor = validDate(start) ? fromISO(start).getDate() : undefined;
@@ -873,23 +903,58 @@ $("#toast-root").appendChild(t);
 setTimeout(()=>{ t.classList.add("out"); setTimeout(()=>t.remove(), 260); }, 3200);
 }
 const modalStack=[];
+let modalSeq=0;
+function modalStops(ov){
+return [...ov.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+.filter(el=>el.tabIndex>=0&&el.getClientRects().length&&getComputedStyle(el).visibility==="visible"&&!el.closest("[inert]"));
+}
+function keepModalFocus(e,ov){
+const stops=modalStops(ov);
+if(!stops.length){e.preventDefault();return;}
+const current=stops.indexOf(document.activeElement);
+if(current<0||(!e.shiftKey&&current===stops.length-1)||(e.shiftKey&&current===0)){
+e.preventDefault();
+stops[e.shiftKey?stops.length-1:0].focus();
+}
+}
 function openModal({title, body, foot, wide, onClose}){
 const root = $("#modal-root");
+const opener=document.activeElement;
+const previous=modalStack[modalStack.length-1];
+const titleId="modal-title-"+(++modalSeq);
 const ov = document.createElement("div");
 ov.className = "overlay";
-ov.innerHTML = `<div class="modal ${wide?"wide":""}" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-<div class="modal-h"><h3 id="modal-title">${title||""}</h3><button class="icon-btn" data-close aria-label="Fechar">${icon("x",17)}</button></div>
+ov.innerHTML = `<div class="modal ${wide?"wide":""}" role="dialog" aria-modal="true" aria-labelledby="${titleId}">
+<div class="modal-h"><h3 id="${titleId}">${title||""}</h3><button class="icon-btn" data-close aria-label="Fechar">${icon("x",17)}</button></div>
 <div class="modal-b">${body}</div>
 ${foot?`<div class="modal-f">${foot}</div>`:""}
 </div>`;
+for(const label of ov.querySelectorAll(".field > label:not([for])")){
+if(label.querySelector("input,select,textarea"))continue;
+const control=label.parentElement.querySelector('input:not([type="hidden"]),select,textarea');
+if(control?.id)label.htmlFor=control.id;
+}
 root.appendChild(ov);
 requestAnimationFrame(()=>{
 ov.classList.add("show");
-const firstInput = ov.querySelector('input, select, textarea, button');
-if (firstInput) firstInput.focus();
+if(modalStack[modalStack.length-1]===ov) modalStops(ov)[0]?.focus();
 });
-const close = ()=>{ const i=modalStack.indexOf(ov); if(i>-1) modalStack.splice(i,1);
-ov.classList.remove("show"); setTimeout(()=>{ov.remove(); onClose&&onClose();}, 210); };
+const close = ()=>{
+const i=modalStack.indexOf(ov);
+if(i<0)return;
+modalStack.splice(i,1);
+ov.inert=true;
+ov.classList.remove("show");
+setTimeout(()=>{
+ov.remove();
+onClose&&onClose();
+const top=modalStack[modalStack.length-1];
+if((top&&top!==previous)||document.activeElement!==document.body)return;
+const visible=opener&&opener!==document.body&&opener.isConnected&&opener.getClientRects().length&&getComputedStyle(opener).visibility==="visible"&&!opener.closest("[inert]");
+const target=top?(visible&&top.contains(opener)?opener:modalStops(top)[0]):visible?opener:(compactNav.matches?$("#btn-menu"):$("#global-search"));
+target?.focus({preventScroll:true});
+},210);
+};
 modalStack.push(ov);
 ov.addEventListener("mousedown", e=>{ if(e.target===ov) close(); });
 ov.querySelector("[data-close]").addEventListener("click", close);
@@ -920,26 +985,36 @@ ${state.accounts.map(a=>`<button class="bill" style="width:100%" data-acc="${a.i
 ov.querySelectorAll("[data-acc]").forEach(b=> b.onclick = ()=>{ ov._close(); onPick(b.dataset.acc); });
 }
 function moneyMask(el){
-const fmt = c => (c/100).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2});
-const setC = c => { el.dataset.cents = String(c); el.value = fmt(c); };
-el.setAttribute("inputmode","numeric"); el.setAttribute("autocomplete","off");
-if(el.dataset.cents === undefined) setC(0); else el.value = fmt(+el.dataset.cents||0);
-el.addEventListener("keydown", e=>{
-if(e.ctrlKey || e.metaKey) return;
-const c = +el.dataset.cents || 0;
-if(/^[0-9]$/.test(e.key)){ e.preventDefault(); if(c < 99999999999) setC(c*10 + +e.key); }
-else if(e.key==="Backspace" || e.key==="Delete"){ e.preventDefault(); setC(Math.floor(c/10)); }
-else if(["Tab","Shift","ArrowLeft","ArrowRight","Home","End","Enter","Escape"].includes(e.key)) return;
-else e.preventDefault();
+const fmt=c=>(c/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const setC=c=>{ el.dataset.cents=String(c); el.value=fmt(c); };
+const parse=raw=>{
+const str=String(raw??'').trim().replace(/^(?:US\$|R\$|€)\s*/i,'');
+const match=/^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(str)||/^(\d+)\.(\d{1,2})$/.exec(str);
+if(!match)return null;
+const value=Number(match[1].replace(/\./g,'')+(match[2]||'').padEnd(2,'0'));
+return Number.isSafeInteger(value)&&value<=99999999999?value:null;
+};
+const digit=key=>{const c=+el.dataset.cents||0, a=Math.abs(c)*10+(+key);if(a<=99999999999)setC(c<0?-a:a);};
+const erase=()=>setC(Math.trunc((+el.dataset.cents||0)/10));
+el.setAttribute('inputmode','numeric');el.setAttribute('autocomplete','off');
+setC(+el.dataset.cents||0);
+el.addEventListener('keydown',e=>{
+if(e.ctrlKey||e.metaKey||e.isComposing||e.key==='Unidentified'||e.key==='Process')return;
+if(/^\d$/.test(e.key)){ e.preventDefault();digit(e.key); }
+else if(e.key==='Backspace'||e.key==='Delete'){ e.preventDefault();erase(); }
+else if(!['Tab','Shift','ArrowLeft','ArrowRight','Home','End','Enter','Escape'].includes(e.key))e.preventDefault();
 });
-el.addEventListener("paste", e=>{
-e.preventDefault();
-const digits = (e.clipboardData.getData("text")||"").replace(/\D/g,"").slice(0,11);
-setC(+digits || 0);
+el.addEventListener('beforeinput',e=>{
+if(!e.cancelable||e.isComposing)return;
+if(e.inputType==='insertText'&&/^\d$/.test(e.data||'')){e.preventDefault();digit(e.data);}
+else if(/^deleteContent(?:Backward|Forward)$/.test(e.inputType)){e.preventDefault();erase();}
 });
-el.addEventListener("focus", ()=> setTimeout(()=>el.select(), 30));
+el.addEventListener('input',()=>{const value=parse(el.value);if(value===null)el.value=fmt(+el.dataset.cents||0);else el.dataset.cents=String(value);});
+el.addEventListener('paste',e=>{e.preventDefault();const value=parse(e.clipboardData?.getData('text'));if(value!==null)setC(value);});
+el.addEventListener('focus',()=>setTimeout(()=>el.select(),30));
 }
 const getMoney = el => +el.dataset.cents || 0;
+const currencySymbol=()=>({BRL:"R$",USD:"US$",EUR:"€"})[state.settings.currency]||"R$";
 function setMoney(el, cents){ el.dataset.cents = String(cents||0); el.value = ((cents||0)/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}); }
 const initMoney = root => (root||document).querySelectorAll("input.money").forEach(moneyMask);
 const opt = (v,l,sel) => `<option value="${esc(v)}" ${sel?"selected":""}>${esc(l)}</option>`;
@@ -1023,10 +1098,11 @@ return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}">
 <path d="${area}" fill="url(#ag)"/><path d="${line}" fill="none" stroke="var(--brand)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
 ${dots}</svg></div>`;
 }
+const cashDate=t=>validDate(t.paidDate)?t.paidDate:t.date;
 function balanceSeries(nMonths=8){
 const deltas={};
 state.transactions.filter(t=>t.status==="pago").forEach(t=>{
-const k=monthKey(t.date); deltas[k]=(deltas[k]||0)+(t.type==="receita"?t.value:-t.value); });
+const k=monthKey(cashDate(t)); deltas[k]=(deltas[k]||0)+(t.type==="receita"?t.value:-t.value); });
 /* Transferências são neutras para o patrimônio: +destino −origem = 0 */
 let cum = state.accounts.reduce((s,a)=>s+(a.initial||0),0);
 const keys = Object.keys(deltas).sort();
@@ -1037,9 +1113,9 @@ return pts.slice(-nMonths);
 }
 function balanceSeriesForRange(ps,pe){
 /* Transferências não entram aqui de propósito: elas não alteram o patrimônio. */
-const paid = state.transactions.filter(t=>t.status==="pago" && t.date<=pe);
+const paid = state.transactions.filter(t=>t.status==="pago" && cashDate(t)<=pe);
 const base = state.accounts.reduce((s,a)=>s+(a.initial||0),0);
-const valAt = d => { let v=base; for(const t of paid){ if(t.date<=d) v += t.type==="receita"?t.value:-t.value; } return v; };
+const valAt = d => { let v=base; for(const t of paid){ if(cashDate(t)<=d) v += t.type==="receita"?t.value:-t.value; } return v; };
 const pts=[{label:labShort(ps), value:valAt(ps)}];
 let y=+ps.slice(0,4), m=+ps.slice(5,7), guard=0;
 while(guard++<24){
@@ -1067,7 +1143,7 @@ body: `
 </div>
 <div class="field"><label>Descrição <b>*</b></label><input id="f-desc" maxlength="90" placeholder="Ex.: Supermercado, Salário, Aluguel…" value="${esc(edit?.desc||opts.desc||"")}"></div>
 <div class="grid2">
-<div class="field"><label>Valor <b>*</b></label><div class="money-wrap"><span>R$</span><input id="f-value" class="money" placeholder="0,00"></div></div>
+<div class="field"><label>Valor <b>*</b></label><div class="money-wrap"><span>${currencySymbol()}</span><input id="f-value" class="money" placeholder="0,00"></div></div>
 <div class="field"><label>Data <b>*</b></label><input type="date" id="f-date" value="${edit?.date||opts.date||todayISO()}"></div>
 </div>
 <div class="grid2">
@@ -1164,16 +1240,14 @@ if(!validDate(date)) return toast("Informe uma data válida.", "err");
 if(!catId || !catById(catId)) return toast("Escolha uma categoria válida.", "err");
 if(!isCard && !accId) return toast("Escolha a conta (ou cadastre uma em Contas).", "err");
 if(isCard && !cardId) return toast("Escolha o cartão (ou cadastre um em Cartões).", "err");
+if(isCard && cardById(cardId)?.active===false && edit?.cardId!==cardId)return toast("Escolha um cartão ativo.","err");
 const useInst = q("#tg-inst") && q("#tg-inst").classList.contains("on") && type==="despesa";
 const useRec  = q("#tg-rec")  && q("#tg-rec").classList.contains("on");
 let recPlan = null, instPlan = null;
 if(useRec){
 const freq = q("#f-rec-freq").value, endMode = q("#f-rec-end").value;
-if(endMode==="date" && !validDate(q("#f-rec-date").value)) return toast("Informe a data final da recorrência.", "err");
-recPlan = { freq, endMode,
-every: freq==="dias" ? Math.max(1,+q("#f-rec-every").value||1) : 1,
-endDate: endMode==="date" ? q("#f-rec-date").value : null,
-count: endMode==="count" ? Math.max(1,+q("#f-rec-count").value||1) : null };
+try{recPlan=recurrencePlan(freq,endMode,q("#f-rec-every").value,q("#f-rec-count").value,q("#f-rec-date").value,date);}
+catch(e){return toast(e.message,"err");}
 }
 if(useInst){
 const n = +q("#f-inst-n").value, fd = q("#f-inst-d").value;
@@ -1234,7 +1308,7 @@ title: edit ? "Editar recorrência" : (type==="receita"?"Nova receita recorrente
 body:`<form id="rec-form">
 <div class="field"><label>Descrição <b>*</b></label><input id="r-desc" value="${esc(rec?.desc||"")}" placeholder="Ex.: Salário, Aluguel, Netflix…"></div>
 <div class="grid2">
-<div class="field"><label>Valor <b>*</b></label><div class="money-wrap"><span>R$</span><input id="r-value" class="money"></div></div>
+<div class="field"><label>Valor <b>*</b></label><div class="money-wrap"><span>${currencySymbol()}</span><input id="r-value" class="money"></div></div>
 <div class="field"><label>Tipo</label><select id="r-type" ${edit?"disabled":""}>${opt("receita","Receita",type==="receita")}${opt("despesa","Despesa",type==="despesa")}</select></div>
 </div>
 <div class="grid2">
@@ -1284,7 +1358,9 @@ if(!desc) return toast("Informe a descrição.","err");
 if(!value||value<=0) return toast("Informe um valor válido.","err");
 if(!validDate(start)) return toast("Informe a data da primeira ocorrência.","err");
 if(!catId) return toast("Escolha uma categoria.","err");
-if(endMode==="date" && !validDate(q("#r-date").value)) return toast("Informe a data final.","err");
+let plan;
+try{plan=recurrencePlan(freq,endMode,q("#r-every").value,q("#r-count").value,q("#r-date").value,start);}
+catch(e){return toast(e.message,"err");}
 if(isC && !q("#r-card").value) return toast("Escolha o cartão (ou cadastre um em Cartões).","err");
 if(!isC && !q("#r-acc").value) return toast("Escolha a conta (ou cadastre uma em Contas).","err");
 if(ov._saving) return;
@@ -1292,18 +1368,17 @@ ov._saving=true;
 const saveBtn=q("[data-save]"); if(saveBtn) saveBtn.disabled=true;
 const data={type:curType,desc,value,categoryId:catId,payMethod:method,
 accountId:isC?null:q("#r-acc").value, cardId:isC?q("#r-card").value:null,
-freq, every:freq==="dias"?Math.max(1,+q("#r-every").value||1):1,
-endMode, endDate:endMode==="date"?q("#r-date").value:null,
-count:endMode==="count"?Math.max(1,+q("#r-count").value||1):null, note:q("#r-note").value.trim()};
+...plan, note:q("#r-note").value.trim()};
 if(edit){
-const oldStart = rec.start;
+const scheduleChanged=rec.start!==start||rec.freq!==data.freq||(rec.every??1)!==data.every||rec.endMode!==data.endMode||(rec.endDate??null)!==data.endDate||(rec.count??null)!==data.count;
 const completed = (rec.endMode==="count" && rec.generated>=rec.count) ||
 (rec.endMode==="date" && rec.nextDate && rec.nextDate>rec.endDate);
 Object.assign(rec,data,{start});
-if(oldStart!==start){
+if(scheduleChanged){
 const today = todayISO();
 state.transactions = state.transactions.filter(t=>!(t.recurrenceId===rec.id && t.status!=="pago" && t.date>=today));
-rec.nextDate=start; rec.generated=0;
+rec.nextDate=nextScheduleDate(start,data.freq,data.every,today);
+rec.generated=state.transactions.filter(t=>t.recurrenceId===rec.id&&t.date>=start&&t.date<today).length;
 if(completed) rec.active=true;
 } else {
 /* Editou valor/descrição/etc. sem mudar a data inicial: replica também para as
@@ -1377,7 +1452,7 @@ const ov=openModal({title:edit?"Editar conta":"Nova conta / carteira", body:`
 <div class="field"><label>Tipo</label><select id="a-type">${Object.entries(ACC_TYPES).map(([k,l])=>opt(k,l,(acc?.type||"corrente")===k)).join("")}</select></div>
 <div class="field"><label>Instituição</label><input id="a-inst" maxlength="40" value="${esc(acc?.institution||"")}" placeholder="Banco / app"></div>
 </div>
-<div class="field"><label>Saldo inicial</label><div class="money-wrap"><span>R$</span><input id="a-init" class="money"></div></div>
+<div class="field"><label>Saldo inicial</label><div class="money-wrap"><span>${currencySymbol()}</span><input id="a-init" class="money"></div></div>
 <div class="field"><label>Observação</label><input id="a-note" maxlength="120" value="${esc(acc?.note||"")}"></div>`,
 foot:`<button class="btn btn-ghost" data-x>Cancelar</button><button class="btn btn-primary" data-save>${icon("check",15)} Salvar</button>`});
 const q=s=>ov.querySelector(s); initMoney(ov); setMoney(q("#a-init"), acc?.initial||0);
@@ -1401,7 +1476,7 @@ const ov=openModal({title:edit?"Editar cartão":"Novo cartão de crédito", body
 <div class="field"><label>Banco / instituição</label><input id="k-bank" maxlength="30" value="${esc(card?.bank||"")}"></div>
 </div>
 <div class="grid2">
-<div class="field"><label>Limite</label><div class="money-wrap"><span>R$</span><input id="k-limit" class="money"></div></div>
+<div class="field"><label>Limite</label><div class="money-wrap"><span>${currencySymbol()}</span><input id="k-limit" class="money"></div></div>
 <div class="field"><label>Cor</label><div class="color-pick" id="k-colors">${["#0e6b4f","#8247e5","#1971c2","#e8590c","#c2255c","#212529","#b08968","#0ca678"].map(c=>`<button type="button" data-c="${c}" style="background:${c}"></button>`).join("")}</div></div>
 </div>
 <div class="grid2">
@@ -1585,7 +1660,7 @@ const rec = txP.filter(t=>t.type==="receita").reduce((s,t)=>s+t.value,0);
 const desp = txP.filter(t=>t.type==="despesa").reduce((s,t)=>s+t.value,0);
 const nw = netWorth();
 const [csC,ceC] = cycleRange(new Date());
-const paidMonthDelta = state.transactions.filter(t=>t.status==="pago"&&inRange(t.date,csC,ceC))
+const paidMonthDelta = state.transactions.filter(t=>t.status==="pago"&&inRange(cashDate(t),csC,ceC))
 .reduce((s,t)=>s+(t.type==="receita"?t.value:-t.value),0);
 const forecast = nw
 + state.transactions.filter(t=>t.status!=="pago"&&t.type==="receita").reduce((s,t)=>s+t.value,0)
@@ -1715,7 +1790,7 @@ body: `
 <div class="field"><label>Para (destino) <b>*</b></label><select id="t-to" aria-label="Conta de destino">${accSelectOptions(defTo, defFrom)}</select></div>
 </div>
 <div class="grid2">
-<div class="field"><label>Valor <b>*</b></label><div class="money-wrap"><span>R$</span><input id="t-value" class="money" placeholder="0,00"></div></div>
+<div class="field"><label>Valor <b>*</b></label><div class="money-wrap"><span>${currencySymbol()}</span><input id="t-value" class="money" placeholder="0,00"></div></div>
 <div class="field"><label>Data <b>*</b></label><input type="date" id="t-date" value="${edit?.date||opts.date||todayISO()}"></div>
 </div>
 <div class="grid2">
@@ -1913,7 +1988,7 @@ const rawTx=filteredTx();
 const showTx = f.type!==transferFilterValue();
 const showTf = !f.type || f.type===transferFilterValue();
 const rawTf = showTf ? filteredTransfers() : [];
-const tfList = f.cat ? [] : rawTf;   /* transferência não tem categoria */
+const tfList = (f.type!==TRANSFER_TYPE&&(f.cat||f.status)) ? [] : rawTf; /* transferências não têm categoria/status */
 const feed = [ ...(showTx?rawTx:[]).map(t=>({k:"tx",d:t.date,i:t.id,o:t})),
 ...tfList.map(t=>({k:"tf",d:t.date,i:t.id,o:t})) ];
 feed.sort(cmpFeed(f.sort));
@@ -2057,7 +2132,7 @@ let inc=state.transactions.filter(t=>t.type==="receita");
 if(f.cat) inc=inc.filter(t=>t.categoryId===f.cat);
 if(f.acc) inc=inc.filter(t=>t.accountId===f.acc||t.cardId===f.acc);
 const month=inc.filter(t=>inRange(t.date,csC,ceC));
-const received=month.filter(t=>t.status==="pago").reduce((s,t)=>s+t.value,0);
+const received=inc.filter(t=>t.status==="pago"&&inRange(cashDate(t),csC,ceC)).reduce((s,t)=>s+t.value,0);
 const toReceive=month.filter(t=>t.status!=="pago").reduce((s,t)=>s+t.value,0);
 const recs=state.recurrences.filter(r=>r.type==="receita");
 const pend=inc.filter(t=>t.status!=="pago");
@@ -2159,7 +2234,7 @@ return `<div class="card lift" style="padding:16px">
 <span style="color:var(--ink2)">Parcelas<br><b class="num">${s.open} em aberto</b></span>
 </div>
 <div style="display:flex;gap:8px">
-<button class="btn btn-primary btn-sm" style="flex:1" data-action="new-card-purchase" data-id="${c.id}" aria-label="Nova compra no cartão">${icon("plus",13)} Compra</button>
+<button class="btn btn-primary btn-sm" style="flex:1" data-action="new-card-purchase" data-id="${c.id}" aria-label="Nova compra no cartão" ${c.active===false?"disabled":""}>${icon("plus",13)} Compra</button>
 <button class="btn btn-ghost btn-sm" style="flex:1" data-action="card-detail" data-id="${c.id}" aria-label="Ver faturas do cartão">${icon("eye",13)} Faturas</button>
 <button class="icon-btn" data-action="card-edit" data-id="${c.id}" aria-label="Editar cartão">${icon("pencil",14)}</button>
 <button class="icon-btn" data-action="card-del" data-id="${c.id}" aria-label="Excluir cartão">${icon("trash",14)}</button>
@@ -2347,7 +2422,7 @@ ${x.lim?`<div style="display:flex;gap:22px;margin-top:8px;font-size:12px;flex-wr
 function openBudgetModal(){
 const ov=openModal({title:"Orçamento do ciclo", body:`
 <p style="font-size:13px;color:var(--ink2);margin-bottom:14px">Teto total de gastos para cada ciclo mensal (conforme o “primeiro dia do mês” definido nas configurações).</p>
-<div class="field"><label>Orçamento mensal</label><div class="money-wrap"><span>R$</span><input id="b-value" class="money"></div></div>`,
+<div class="field"><label>Orçamento mensal</label><div class="money-wrap"><span>${currencySymbol()}</span><input id="b-value" class="money"></div></div>`,
 foot:`<button class="btn btn-ghost" data-x>Cancelar</button><button class="btn btn-primary" data-save>${icon("check",15)} Salvar</button>`});
 initMoney(ov); setMoney(ov.querySelector("#b-value"), state.budgets.monthly||0);
 ov.querySelector("[data-x]").onclick=ov._close;
@@ -2362,7 +2437,7 @@ if(!save())return; ov._close(); render(); toast("Orçamento atualizado.");
 function openCatLimitModal(catId){
 const c=catById(catId);
 const ov=openModal({title:`Limite — ${esc(c?c.name:"categoria")}`, body:`
-<div class="field"><label>Limite mensal da categoria</label><div class="money-wrap"><span>R$</span><input id="cl-value" class="money"></div></div>`,
+<div class="field"><label>Limite mensal da categoria</label><div class="money-wrap"><span>${currencySymbol()}</span><input id="cl-value" class="money"></div></div>`,
 foot:`<button class="btn btn-ghost" data-clear>Remover limite</button><button class="btn btn-ghost" data-x>Cancelar</button><button class="btn btn-primary" data-save>${icon("check",15)} Salvar</button>`});
 initMoney(ov); setMoney(ov.querySelector("#cl-value"), state.budgets.categories[catId]||0);
 ov.querySelector("[data-x]").onclick=ov._close;
@@ -2379,7 +2454,7 @@ function openGoalModal(kind){
 const isSave=kind==="save";
 const ov=openModal({title:isSave?"Meta de economia mensal":"Meta de patrimônio", body:`
 <p style="font-size:13px;color:var(--ink2);margin-bottom:14px">${isSave?"Quanto você quer economizar por mês (receitas − despesas).":"Valor total de patrimônio que deseja alcançar."}</p>
-<div class="field"><label>Meta</label><div class="money-wrap"><span>R$</span><input id="g-value" class="money"></div></div>`,
+<div class="field"><label>Meta</label><div class="money-wrap"><span>${currencySymbol()}</span><input id="g-value" class="money"></div></div>`,
 foot:`<button class="btn btn-ghost" data-x>Cancelar</button><button class="btn btn-primary" data-save>${icon("check",15)} Salvar</button>`});
 initMoney(ov); setMoney(ov.querySelector("#g-value"), isSave?state.goals.saveMonthly:state.goals.netWorth);
 ov.querySelector("[data-x]").onclick=ov._close;
@@ -2484,7 +2559,7 @@ viewEl().innerHTML=`
 <div class="page-head"><div><h1>Configurações</h1><p>Preferências, categorias, backup e privacidade.</p></div></div>
 <div class="grid settings-grid">
 <div class="card"><div class="card-h"><h3>${icon("gear",16)} Preferências</h3></div>
-<div class="set-row"><div><div class="sr-t">Moeda</div><div class="sr-d">Símbolo usado nos valores</div></div>
+<div class="set-row"><div><div class="sr-t">Moeda</div><div class="sr-d">Símbolo usado nos valores, sem conversão</div></div>
 <select id="set-cur" aria-label="Selecionar moeda">${opt("BRL","Real (R$)",s.currency==="BRL")}${opt("USD","Dólar (US$)",s.currency==="USD")}${opt("EUR","Euro (€)",s.currency==="EUR")}</select></div>
 <div class="set-row"><div><div class="sr-t">Formato de data</div><div class="sr-d">Usado na tela, no PDF e no CSV</div></div>
 <select id="set-date" aria-label="Selecionar formato de data">${opt("dd/mm/aaaa","31/12/2026",s.dateFormat==="dd/mm/aaaa")}${opt("aaaa-mm-dd","2026-12-31",s.dateFormat==="aaaa-mm-dd")}${opt("mm/dd/aaaa","12/31/2026",s.dateFormat==="mm/dd/aaaa")}</select></div>
@@ -2498,8 +2573,8 @@ viewEl().innerHTML=`
 <button class="btn btn-primary btn-sm" data-action="new-category" aria-label="Nova categoria">${icon("plus",13)} Nova</button></div>
 ${["despesa","receita"].map(tp=>`<h4 style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin:10px 0 8px">${tp==="despesa"?"Despesas":"Receitas"}</h4>
 <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px">${state.categories.filter(c=>c.type===tp).map(c=>
-`<span class="chip" style="background:${c.color}1d;color:${c.color};cursor:pointer;padding:6px 11px" data-action="cat-edit" data-id="${c.id}" title="Editar" tabindex="0" role="button" aria-label="Editar categoria ${esc(c.name)}">
-${icon(c.icon,13)} ${esc(c.name)}</span>`).join("")}</div>`).join("")}
+`<button type="button" class="chip" style="background:${c.color}1d;color:${c.color};padding:6px 11px" data-action="cat-edit" data-id="${c.id}" title="Editar" aria-label="Editar categoria ${esc(c.name)}">
+${icon(c.icon,13)} ${esc(c.name)}</button>`).join("")}</div>`).join("")}
 </div>
 <div class="card"><div class="card-h"><h3>${icon("download",16)} Backup dos dados</h3></div>
 <div class="hint" style="margin-bottom:12px">${icon("info",14)} Seus dados ficam somente neste navegador. Faça backups regulares para não correr riscos.</div>
@@ -2519,7 +2594,7 @@ ${lockCard}
 <p style="font-size:13px;color:var(--ink2);margin-bottom:12px">Quer conhecer o sistema preenchido? ${state.demo?"Os dados atuais incluem o exemplo.":"Você pode carregar um cenário de demonstração (removível a qualquer momento)."}</p>
 ${state.demo
 ? `<button class="btn btn-danger" data-action="demo-remove" aria-label="Remover dados de exemplo">${icon("trash",15)} Remover dados de exemplo</button>`
-: `<button class="btn btn-ghost" data-action="demo-load" aria-label="Carregar dados de exemplo">${icon("sparkles",15)} Carregar dados de exemplo</button>`}
+: `<button class="btn btn-ghost" data-action="demo-load" aria-label="Carregar dados de exemplo" ${demoHasOwnData(state)?"disabled":""}>${icon("sparkles",15)} Carregar dados de exemplo</button>${demoHasOwnData(state)?'<p class="hint">Disponível apenas com o Fluxo vazio, para preservar seus dados.</p>':""}`}
 </div>
 <div class="card" style="border-color:var(--down)"><div class="card-h"><h3 style="color:var(--down)">${icon("alert",16)} Zona de risco</h3></div>
 <p style="font-size:13px;color:var(--ink2);margin-bottom:12px">Apaga <b>todos</b> os lançamentos, contas, cartões, categorias personalizadas e configurações. Exige confirmação dupla. Faça um backup antes.</p>
@@ -2674,8 +2749,13 @@ location.hash=""; location.reload();
 }});
 }
 /* Dados de exemplo */
+function demoHasOwnData(st){
+return st.demo||['accounts','cards','transactions','recurrences','transfers'].some(k=>st[k].length>0)||
+Boolean(st.budgets.monthly||Object.keys(st.budgets.categories).length||st.goals.saveMonthly||st.goals.netWorth);
+}
 function seedDemo(){
 const st=state;
+if(demoHasOwnData(st)){toast("Dados de exemplo só podem ser carregados em um Fluxo vazio. Seus dados foram preservados.","warn");return false;}
 const cat=n=>st.categories.find(c=>c.name===n);
 const A1={id:uid(),name:"Conta Principal",type:"corrente",institution:"Banco Azul",initial:240000,note:""};
 const A2={id:uid(),name:"Poupança",type:"poupanca",institution:"Banco Azul",initial:350000,note:"Reserva"};
@@ -2728,6 +2808,7 @@ const c=cat(n); if(c) st.budgets.categories[c.id]=v; });
 st.goals={saveMonthly:50000, netWorth:2000000};
 st.demo=true;
 materializeAll();
+return true;
 }
 function removeDemo(){
 confirmModal({title:"Remover dados de exemplo", danger:true, okLabel:"Remover tudo",
@@ -2821,23 +2902,43 @@ function applyTheme(){ document.documentElement.dataset.theme = state.settings.t
 $("#btn-theme").innerHTML = icon(state.settings.theme==="dark"?"sun":"moon",18);
 const tc=document.querySelector('meta[name="theme-color"]');
 if(tc) tc.setAttribute("content", state.settings.theme==="dark" ? "#0c1310" : "#0b2b21"); }
-function closeDrawer(){ $("#sidebar").classList.remove("open"); $("#scrim").classList.remove("on"); }
+const compactNav=window.matchMedia("(max-width:960px)");
+function setDrawer(open){
+const drawer=$("#sidebar"), menu=$("#btn-menu");
+const wasInDrawer=drawer.contains(document.activeElement);
+open=Boolean(open&&compactNav.matches);
+drawer.classList.toggle("open",open);
+drawer.inert=compactNav.matches&&!open;
+$("#scrim").classList.toggle("on",open);
+menu.setAttribute("aria-expanded",String(open));
+if(open){
+const first=drawer.querySelector("[aria-current='page']")||drawer.querySelector("a");
+first?.focus({preventScroll:true});
+}else if(wasInDrawer&&compactNav.matches){ menu.focus({preventScroll:true}); }
+}
+function closeDrawer(){ setDrawer(false); }
+compactNav.addEventListener?.("change",closeDrawer);
 function onboarding(){
-const ob=document.createElement("div");
+const ob=document.createElement("dialog");
 ob.id="onboard";
+ob.setAttribute("aria-labelledby","onboard-title");
 ob.innerHTML=`<div class="ob-card">
 <div class="brand-mark">${icon("trendUp",30)}</div>
-<h1>Seu dinheiro, com <em>clareza</em> de verdade.</h1>
+<h1 id="onboard-title">Seu dinheiro, com <em>clareza</em> de verdade.</h1>
 <p>O Fluxo organiza contas, receitas, despesas, cartões, parcelas e metas — tudo funcionando direto no seu navegador, sem cadastro e sem enviar dados para ninguém.</p>
 <div class="ob-actions">
-<button class="btn btn-primary" id="ob-start" style="background:#fff;color:#0b2b21" aria-label="Começar do zero">${icon("plus",16)} Começar do zero</button>
+<button class="btn btn-primary" id="ob-start" autofocus style="background:#fff;color:#0b2b21" aria-label="Começar do zero">${icon("plus",16)} Começar do zero</button>
 <button class="btn btn-ghost" id="ob-demo" style="border-color:rgba(255,255,255,.35);color:#fff;background:rgba(255,255,255,.07)" aria-label="Ver com dados de exemplo">${icon("sparkles",16)} Ver com dados de exemplo</button>
 </div>
 <div class="ob-note">${icon("shield",13)} Dados 100% locais · exporte backups quando quiser</div>
 </div>`;
 document.body.appendChild(ob);
-$("#ob-start").onclick=()=>{ state.initialized=true; if(!save())return; ob.remove(); toast("Bem-vindo ao Fluxo! Cadastre sua primeira conta em “Contas e carteiras”."); };
-$("#ob-demo").onclick=()=>{ seedDemo(); state.initialized=true; if(!save())return; ob.remove(); render(); toast("Dados de exemplo carregados — remova-os em Configurações quando quiser."); };
+ob.addEventListener("cancel",e=>e.preventDefault());
+ob.addEventListener("keydown",e=>e.stopPropagation());
+ob.showModal();
+const done=()=>{ob.close();ob.remove();(compactNav.matches?$("#btn-menu"):$("#global-search")).focus({preventScroll:true});};
+$("#ob-start").onclick=()=>{ state.initialized=true; if(!save())return; done(); toast("Bem-vindo ao Fluxo! Cadastre sua primeira conta em “Contas e carteiras”."); };
+$("#ob-demo").onclick=()=>{ if(!seedDemo())return; state.initialized=true; if(!save())return; done(); render(); toast("Dados de exemplo carregados — remova-os em Configurações quando quiser."); };
 }
 /* Delegação global */
 document.addEventListener("click", e=>{
@@ -3025,7 +3126,7 @@ case "print": window.print(); break;
 case "wipe": wipeAll(); break;
 case "demo-load": confirmModal({title:"Carregar dados de exemplo", okLabel:"Carregar",
 msg:"Será criado um cenário fictício (salário, aluguel, cartões, parcelas). Você pode removê-lo depois em Configurações.",
-onOk:()=>{ seedDemo(); if(!save())return; render(); toast("Dados de exemplo carregados."); }}); break;
+onOk:()=>{ if(!seedDemo())return; if(!save())return; render(); toast("Dados de exemplo carregados."); }}); break;
 case "demo-remove": removeDemo(); break;
 case "lock-now": setLocked(); location.replace("login.html"); break;
 case "lock-create": openLockModal(false); break;
@@ -3074,12 +3175,16 @@ const typing=/input|textarea|select/i.test(document.activeElement?.tagName||"");
 if(e.key==="Escape"){ if(modalStack.length){ modalStack[modalStack.length-1]._close(); return; }
 if(window.AIChat && window.AIChat.isOpen()){ AIChat.close(); return; }
 $("#search-results").classList.remove("open"); closeDrawer(); }
+if(modalStack.length){
+if(e.key==="Tab") keepModalFocus(e,modalStack[modalStack.length-1]);
+return;
+}
 if(typing) return;
 if(e.key==="/"){ e.preventDefault(); $("#global-search").focus(); }
 if(e.key.toLowerCase()==="n"){ e.preventDefault(); openQuickModal(); }
 });
 $("#btn-theme").addEventListener("click", ()=>{ state.settings.theme=state.settings.theme==="dark"?"light":"dark"; applyTheme(); if(!save())return; });
-$("#btn-menu").addEventListener("click", ()=>{ $("#sidebar").classList.toggle("open"); $("#scrim").classList.toggle("on"); });
+$("#btn-menu").addEventListener("click", ()=>setDrawer(!$("#sidebar").classList.contains("open")));
 $("#scrim").addEventListener("click", closeDrawer);
 $("#btn-new-top").addEventListener("click", openQuickModal);
 $("#fab").addEventListener("click", openQuickModal);
@@ -3164,8 +3269,10 @@ render();
 })();
 </script>
 <script src="finance-assistant-parser.js"></script>
+<script src="finance-assistant-help.js"></script>
 <script src="finance-assistant-controller.js"></script>
 <script src="finance-assistant-ledger.js"></script>
+<script src="finance-assistant-model.js"></script>
 <script src="finance-assistant-ui.js"></script>
 <script>
 (function mountAssistant(){
@@ -3190,8 +3297,14 @@ render();
     try{render();}catch(e){console.error("Falha ao atualizar a tela",e); return {ok:true,message:"Dados salvos neste navegador. Recarregue a página para atualizar a tela."};}
     return {ok:true,message:actions.length===1?"Cadastro salvo neste navegador.":actions.length+" cadastros salvos neste navegador."};
   };
-  const controller=window.FluxoAssistantController.create({parse:window.FluxoFinanceParser.parse,read,commit});
-  const ui=window.FluxoAssistantUI.mount({onMessage:controller.send,onConfirm:controller.confirm,onCancel:controller.cancel,canUse:allowed});
+  const controller=window.FluxoAssistantController.create({parse:window.FluxoFinanceParser.parse,help:window.FluxoAssistantHelp?.answer,read,commit});
+  const inference=window.FluxoAssistantModel && typeof Worker==="function" && window.FluxoAssistantModel.create({
+    engine:window.FluxoAssistantModel.browserEngine,allowed,catalog:()=>window.FluxoAssistantHelp?.catalog()||[]});
+  const stop=()=>{inference?.stop?.();controller.cancel();};
+  const ui=window.FluxoAssistantUI.mount({onMessage:text=>{
+    const fallback=controller.send(text);return inference?.isReady?.()?inference.reply(text,fallback):fallback;
+  },onConfirm:controller.confirm,onCancel:controller.cancel,onClose:stop,
+  localModel:inference||null,canUse:allowed});
   window.addEventListener("storage",e=>{
     if(e.key===DB_KEY||e.key===LOCK_KEY){controller.reset(); if(ui?.isOpen?.()) ui.close();}
   });

@@ -29,6 +29,10 @@
     if (typeof v !== "string" || v.length > max || (nonempty && !v.trim())) bad(field);
     return v;
   }
+  function legacyCount(v,field,round) {
+    if(typeof v!=="number"||!Number.isFinite(v)||v<1)bad(field);
+    return positive(round(v),field);
+  }
   function optional(v, read, field) {
     return v == null ? v : read(v, field);
   }
@@ -41,7 +45,7 @@
     return v;
   }
   function dateValid(v) {
-    if (typeof v !== "string" || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(v)) return false;
+    if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith("0000")) return false;
     const d = new Date(v + "T00:00:00.000Z");
     return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
   }
@@ -141,12 +145,12 @@
       return {
         ...ledgerEntry(r, at),
         freq: one(fieldWithValue(r, "freq", "mensal"), at + ".freq", frequencies),
-        every: positive(fieldWithValue(r, "every", 1), at + ".every"),
+        every: legacyCount(fieldWithValue(r, "every", 1), at + ".every", Math.floor),
         start: date(r.start, at + ".start"),
         nextDate: optional(r.nextDate, date, at + ".nextDate"),
         endMode: mode,
         endDate: mode === "date" ? date(r.endDate, at + ".endDate") : optional(r.endDate, date, at + ".endDate"),
-        count: mode === "count" ? positive(r.count, at + ".count") : optional(r.count, positive, at + ".count"),
+        count: mode === "count" ? legacyCount(r.count, at + ".count", Math.ceil) : optional(r.count, (v,f)=>legacyCount(v,f,Math.ceil), at + ".count"),
         active: bool(fieldWithValue(r, "active", true), at + ".active"),
         generated: int(fieldWithValue(r, "generated", 0), at + ".generated", 0)
       };

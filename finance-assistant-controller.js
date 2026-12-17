@@ -35,7 +35,7 @@
     } else if(!clean.nome || clean.nome.length>(name==='criar_cartao'?30:40)) return null;
     return {name,args:clean};
   }
-  function create({parse,read,commit,now=Date.now,token=()=>globalThis.crypto.randomUUID()}) {
+  function create({parse,help,read,commit,now=Date.now,token=()=>globalThis.crypto.randomUUID()}) {
     let pending=null, preview=null;
     function reset() { pending=null;preview=null; }
     function cancel() { reset(); return {message:'Cancelado. Nada foi salvo.'}; }
@@ -43,6 +43,12 @@
       preview=null;
       const ctx=read();
       if(ctx.locked) {reset();return {message:'Desbloqueie o Fluxo para usar o assistente.'};}
+      if(typeof help==='function') {
+        let guidance;
+        try {guidance=help(text);} catch (_) {return {message:'Não consegui consultar a ajuda do Fluxo agora. Nada foi salvo.'};}
+        if(guidance?.kind==='info' && typeof guidance.text==='string')
+          return {kind:"info",message:guidance.text};
+      }
       if(ctx.currency && ctx.currency!=='BRL') {reset();return {message:'Por enquanto o assistente cadastra valores em reais. Use o formulário para outras moedas.'};}
       const {accounts,cards,categories,today}=ctx;
       let result;
@@ -55,7 +61,7 @@
         return {message:result.text||'Qual informação falta?',choices};
       }
       pending=null;
-      if(result?.kind!=='action') return {message:result?.text||'Posso cadastrar conta, cartão, despesa ou receita. Nenhum dado foi alterado.'};
+      if(result?.kind!=='action') return {kind:result?.kind||'unknown',message:result?.text||'Posso cadastrar conta, cartão, despesa ou receita. Para tirar dúvidas, pergunte como usar o Fluxo. Nenhum dado foi alterado.'};
       if(!Array.isArray(result.actions) || result.actions.length<1 || result.actions.length>8) return {message:'Peça até oito registros por vez. Nada foi salvo.'};
       const actions=result.actions.map(sanitized);
       if(actions.some(x=>!x)) return {message:'Há informação inválida ou uma operação que não posso fazer. Nada foi salvo.'};

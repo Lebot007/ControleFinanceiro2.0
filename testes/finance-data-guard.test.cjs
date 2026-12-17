@@ -53,7 +53,7 @@ test('rejects malformed data without rewriting it', () => {
   for (const patch of [
     n=>{n.accounts=[null];}, n=>{n.transactions[0].date='2025-02-29';},
     n=>{n.transactions[0].value=12.34;}, n=>{n.transactions[0].id='id with space';},
-    n=>{n.cards[0].dueDay=0;}, n=>{n.recurrences[0].every=1.5;},
+    n=>{n.cards[0].dueDay=0;}, n=>{n.recurrences[0].every=0;},
     n=>{n.transactions.push({...n.transactions[0]});}
   ]) {
     const data = fixture(); patch(data);
@@ -86,4 +86,14 @@ test('preserves an icon offered by the original category picker', () => {
   const data = fixture();
   data.categories[0].icon = 'inbox';
   assert.equal(normalize(data).categories[0].icon, 'inbox');
+});
+
+test('recorrências fracionárias legadas conservam o intervalo e teto que o agendador usava',()=>{
+  const raw=fixture();
+  raw.recurrences[0].every=1.5;
+  raw.recurrences[0].count=3.5;
+  raw.recurrences[0].endMode='count';
+  const result=guard.normalize(raw);
+  assert.equal(result.recurrences[0].every,1);
+  assert.equal(result.recurrences[0].count,4);
 });
