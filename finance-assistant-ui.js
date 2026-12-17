@@ -59,20 +59,29 @@
     const heading = el('div', 'fa-heading');
     const title = el('h2', 'fa-title', 'Assistente financeiro');
     title.id = PREFIX + 'title';
-    heading.append(title, el('p', 'fa-subtitle', 'Contas, cartões e despesas'));
+    heading.append(title, el('p', 'fa-subtitle', 'Cadastros e ajuda do Fluxo'));
     const closeButton = bt('fa-close', undefined, 'close');
     closeButton.setAttribute('aria-label', 'Fechar assistente');
     closeButton.append(svg('close'));
     header.append(badge, heading, closeButton);
 
+    const modelBar = el('div', 'fa-model-bar');
+    const modelNote = el('span', 'fa-model-note', 'Opcional: roda no dispositivo · download de cerca de 320 MB');
+    modelNote.id = PREFIX + 'model-note';
+    modelNote.setAttribute('role', 'status');
+    const modelSwitch = bt('fa-chip', 'Ativar IA de conversa', 'model-toggle');
+    modelSwitch.setAttribute('aria-describedby', modelNote.id);
+    modelSwitch.setAttribute('aria-pressed', 'false');
+    modelBar.hidden = !options.localModel;
+    modelBar.append(modelSwitch, modelNote);
     const scroller = el('div', 'fa-scroll');
     const welcome = el('div', 'fa-welcome');
     const starters = el('div', 'fa-starters');
     starters.setAttribute('role', 'group');
     starters.setAttribute('aria-label', 'Exemplos de pedidos');
     welcome.append(
-      el('p', 'fa-welcome-title', 'O que vamos cadastrar?'),
-      el('p', 'fa-welcome-copy', 'Escreva como você fala. Se faltar algum dado, eu pergunto antes de montar a prévia.'),
+      el('p', 'fa-welcome-title', 'Como posso ajudar?'),
+      el('p', 'fa-welcome-copy', 'Peça um cadastro ou pergunte como usar o Fluxo. Só gravo cadastros com sua confirmação.'),
       starters
     );
 
@@ -124,7 +133,7 @@
     const status = el('p', 'fa-sr-only');
     status.setAttribute('role', 'status');
     form.append(composer, hint, status);
-    dialog.append(header, scroller, form);
+    dialog.append(header, modelBar, scroller, form);
 
     let generation = 0;
     let destroyed = false;
@@ -132,6 +141,7 @@
     let pending = null;
     let opener = null;
     let composing = false;
+    let modelLoading = false;
     let isSession = false;
     const listeners = new AbortController();
     const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
@@ -150,9 +160,10 @@
       if (!input.disabled) focus(touch ? closeButton : input);
     }
     function controls() {
-      input.disabled = busy || pending !== null;
+      input.disabled = busy || modelLoading || pending !== null;
       send.disabled = input.disabled || !input.value.trim();
       cancel.disabled = confirm.disabled = busy || pending === null;
+      modelSwitch.disabled = busy || pending !== null || modelLoading;
       status.textContent = busy ? 'Processando o pedido.' : '';
     }
     function clearPreview() {
@@ -168,7 +179,10 @@
     }
     function clearConversation() {
       generation++;
-      busy = composing = false;
+      busy = composing = modelLoading = false;
+      modelSwitch.textContent = 'Ativar IA de conversa';
+      modelSwitch.setAttribute('aria-pressed', 'false');
+      modelNote.textContent = 'Opcional: roda no dispositivo · download de cerca de 320 MB';
       input.value = '';
       log.replaceChildren();
       welcome.hidden = false;
@@ -181,6 +195,7 @@
       isSession = false;
       trigger.setAttribute('aria-expanded', 'false');
       clearConversation();
+      try{options.onClose?.();}catch(_){}
       notifyCancel();
       if (mayUse()) focus(opener && opener !== document.body && opener.isConnected ? opener : trigger);
       opener = null;
@@ -238,7 +253,7 @@
     }
 
     async function submit(value) {
-      if (!guard() || busy || pending !== null) return;
+      if (!guard() || busy || modelLoading || pending !== null) return;
       const text = typeof value === 'string' ? value.trim() : '';
       if (!text || text.length > MAX_PROMPT) return;
       const attempt = ++generation;
@@ -281,6 +296,31 @@
 
     listen(trigger, 'click', open);
     listen(closeButton, 'click', close);
+    listen(modelSwitch, 'click', async () => {
+      if(!options.localModel || !guard() || busy || modelLoading || pending !== null) return;
+      if(options.localModel.isReady()){
+        options.localModel.stop();
+        modelSwitch.textContent = 'Ativar IA de conversa';
+        modelSwitch.setAttribute('aria-pressed','false');
+        modelNote.textContent = 'Modo leve ativo. Seus cadastros e a ajuda continuam disponíveis.';
+        return;
+      }
+      const attempt=generation;
+      modelLoading=true;
+      controls();
+      modelNote.textContent='Preparando a IA local…';
+      const ready=await options.localModel.enable(text=>{
+        if(isSession&&attempt===generation&&typeof text==='string')modelNote.textContent=text;
+      });
+      if(!isSession||attempt!==generation||!guard()) return;
+      modelLoading=false;
+      modelSwitch.textContent=ready?'Desativar IA de conversa':'Tentar ativar de novo';
+      modelSwitch.setAttribute('aria-pressed',String(ready));
+      modelNote.textContent=ready?'Conversa local ativa. Cadastros ainda pedem confirmação.':
+        'A IA de conversa não iniciou neste dispositivo. Você ainda pode cadastrar e usar a ajuda.';
+      controls();
+    });
+
     listen(dialog, 'cancel', (event) => { event.preventDefault(); close(); });
     listen(dialog, 'close', () => { if (!dialog.open) finishClose(); });
     listen(dialog, 'keydown', (event) => event.stopPropagation());
@@ -328,13 +368,14 @@
 
     for (const [labelText, example] of [
       ['Nova conta', 'Cria uma conta Nubank com saldo de R$ 350'],
+      ['Ajuda do Fluxo', 'Como funciona o Fluxo?'],
       ['Novo cartão', 'Cadastra um cartão Inter com limite de R$ 2.000, fecha dia 12 e vence dia 20'],
       ['Nova despesa', 'Gastei R$ 38,50 no mercado ontem']
     ]) {
       const chip = bt('fa-chip', labelText);
       chip.title = example;
       listen(chip, 'click', () => {
-        if (!guard() || busy || pending !== null) return;
+        if (!guard() || busy || modelLoading || pending !== null) return;
         input.value = example;
         controls();
         focus(input);

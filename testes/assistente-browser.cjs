@@ -101,6 +101,16 @@ async function showPreview(page, prompt, title, expectedText) {
   if (expectedText) assert.ok((await preview.textContent()).includes(expectedText));
   assert.equal(await page.locator(selectors.confirm).isEnabled(), true);
 }
+async function question(page, prompt, answer) {
+  const before = await dbFrom(page);
+  const input = page.locator(selectors.input);
+  await input.fill(prompt);
+  await input.press("Enter");
+  const message = page.locator(selectors.log).getByText(answer);
+  await message.waitFor({state:"visible"});
+  assert.equal(await page.locator(selectors.preview).isVisible(), false, "ajuda não abre confirmação");
+  assert.equal(await dbFrom(page), before, "ajuda não escreve no banco");
+}
 async function confirm(page) {
   await page.locator(selectors.confirm).click();
   await page.locator(selectors.preview).waitFor({state:"hidden"});
@@ -122,6 +132,8 @@ async function testProfile(browser, mode, options, appURL) {
     assert.ok(dialogBounds.x >= -1 && dialogBounds.y >= -1 &&
       dialogBounds.x + dialogBounds.width <= layoutSize.w + 1 &&
       dialogBounds.y + dialogBounds.height <= layoutSize.h + 1, "diálogo cabe no viewport: " + JSON.stringify({dialogBounds,layoutSize}));
+    await question(page, "Como funciona o Fluxo?", /(?:Visão geral|navegador)/i);
+    await question(page, "Como faço um backup?", /Configurações/i);
     let before = await dbFrom(page);
     await showPreview(page, "Cria uma conta " + label("Aurora") + " com saldo de R$ 1.234,56", "Nova conta", "1.234,56");
     assert.equal(await dbFrom(page), before, "prévia não gravou conta");
@@ -159,7 +171,7 @@ async function testProfile(browser, mode, options, appURL) {
     assert.ok(db.accounts.some(a => a.id === ac.id) && db.cards.some(c => c.name === label("Brisa")) &&
       db.transactions.some(t => t.accountId === ac.id && t.value === 3850), "conta, cartão e despesa persistem ao reabrir");
     assert.deepEqual(pageErrors, [], "erros JavaScript ao reabrir");
-    return {mode, tasks:["onboarding","conta","cartão","despesa","cancelamento","foco","sem tráfego externo no chat","persistência"], status:"ok"};
+    return {mode, tasks:["onboarding","ajuda geral e backup sem gravação","conta","cartão","despesa","cancelamento","foco","sem tráfego externo no chat","persistência"], status:"ok"};
   } finally { await context.close(); }
 }
 async function testOffline(browser, appURL) {
@@ -170,13 +182,14 @@ async function testOffline(browser, appURL) {
     await context.setOffline(true);
     assert.equal((await page.reload({waitUntil:"domcontentloaded"}))?.status(), 200, "cópia offline do app, com PWA instalado");
     await open(page);
+    await question(page, "Como faço um backup?", /Configurações/i);
     const before = await dbFrom(page);
     await showPreview(page, "cria uma conta " + label("Offline") + " com saldo de 55", "Nova conta", "55,00");
     assert.equal(await dbFrom(page), before);
     const db = await confirm(page);
     assert.ok(db.accounts.some(a => a.name === label("Offline") && a.initial === 5500));
     assert.deepEqual(pageErrors, []);
-    return {mode:"Android Chromium offline, PWA já instalado", tasks:["reabrir sem rede","conta local"], status:"ok"};
+    return {mode:"Android Chromium offline, PWA já instalado", tasks:["reabrir sem rede","ajuda offline","conta local"], status:"ok"};
   } finally { await context.close(); }
 }
 (async () => {

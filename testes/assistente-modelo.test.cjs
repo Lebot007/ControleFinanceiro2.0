@@ -1,0 +1,44 @@
+'use strict';
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const {create}=require('../finance-assistant-model.js');
+test('modo conversacional opt-in, sem encaminhar extrato automático e sem produzir ação',async()=>{
+ let loads=0;
+ const messages=[];
+ const engine={async load(){loads++}, async answer(safe){messages.push(safe);return 'O Fluxo guarda os dados no seu navegador.';},dispose(){}};
+ const chat=create({engine:()=>engine,allowed:()=>true,catalog:()=>[{topic:'privacy',text:'Os dados ficam neste navegador.'}]});
+ assert.deepEqual(await chat.reply('Onde ficam meus dados?',{kind:'info',message:'Local.',preview:undefined}),{kind:'info',message:'Local.',preview:undefined});
+ assert.equal(loads,0);
+ assert.equal(await chat.enable(),true);
+ const exact={kind:'action',preview:{token:'único',title:'Conferir'}};
+ assert.equal(await chat.reply('cadastre conta bancária Inter com saldo 1700',exact),exact);
+ const answer=await chat.reply('Pode detalhar isso?',{kind:'unknown',message:'Local.'});
+ assert.match(answer.message,/navegador/); assert.equal(Object.keys(answer).join(), 'message');
+ assert.deepEqual(Object.keys(messages[0]).sort(),['fallback','history','question','references']);
+ assert.equal(messages[0].history.length,0);
+ const curated={kind:'info',message:'Backup em Configurações.'};
+ assert.equal(await chat.reply('Como faço um backup?',curated),curated);
+ assert.equal(messages.length,1);
+ await chat.reply('E troca de caixa?',{kind:'unknown',message:'Não sei.'});
+ assert.equal(messages[1].history.length,4);
+ chat.stop();
+ assert.equal(await chat.reply('Continua?', {kind:'unknown',message:'Desligado.'}).then(r=>r.message),'Desligado.');
+});
+test('fechar, bloquear ou falhar não vaza resposta tardia nem reaproveita o texto',async()=>{
+ let allowed=true,finish;
+ const chat=create({allowed:()=>allowed,catalog:()=>[],engine:()=>({load:async()=>{},answer:()=>new Promise(r=>{finish=r;}),dispose(){}})});
+ assert.equal(await chat.enable(),true);
+ const fallback={kind:'unknown',message:'Consulta não registrada.'};
+ const reply=chat.reply('Pergunta',fallback);
+ await Promise.resolve();
+ allowed=false;chat.stop();finish('Ignorar resultado fora de sessão');
+ assert.equal(await reply,fallback);
+ assert.equal(await chat.enable(),false);
+});
+test('não exibe texto generativo que afirme gravar ou peça segredos',async()=>{
+ const attempts=['Salvei esse lançamento.', 'Me diga sua senha para continuar.', 'Pode passar o CVV do cartão?'];
+ const chat=create({allowed:()=>true,catalog:()=>[],engine:()=>({load:async()=>{},answer:async()=>attempts.shift(),dispose(){}})});
+ const safe={kind:'unknown',message:'Informe só a dúvida sobre o Fluxo.'};
+ assert.equal(await chat.enable(),true);
+ for(let i=0;i<3;i++)assert.equal(await chat.reply('Que informação você precisa?',safe),safe);
+});
