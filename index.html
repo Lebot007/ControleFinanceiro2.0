@@ -2,7 +2,7 @@
 <html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5JiQgOuNurDK3TIZx/uqu6K3rPgq/zgMUY4a26AoNJE=' 'sha256-b3z/6fcNh5JSHcqs1QTdSNZ6R46clkllIk5IxY6UDbk=' 'sha256-wipDA9otKrR9bUmnPnEtKkeZDSajxjj64uFhwLU5Sq4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5JiQgOuNurDK3TIZx/uqu6K3rPgq/zgMUY4a26AoNJE=' 'sha256-b3z/6fcNh5JSHcqs1QTdSNZ6R46clkllIk5IxY6UDbk='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <style>html{background:#f1f3ee;color-scheme:light}html[data-theme="dark"]{background:#0c1310;color-scheme:dark}</style>
 <script>
 try{
@@ -315,7 +315,7 @@ body{background:#fff}#main{margin:0}#view{padding:0;max-width:none;animation:non
 .print-only{display:block;margin-bottom:18px}
 }
 </style>
-<link rel="stylesheet" href="finance-assistant.css">
+<!-- <link rel="stylesheet" href="finance-assistant.css"> -->
 <script src="finance-data-guard.js"></script>
 </head>
 <body>
@@ -3268,6 +3268,7 @@ if(!location.hash) location.hash="#/dashboard";
 render();
 })();
 </script>
+<!-- Fluxo: assistente pausado.
 <script src="finance-assistant-parser.js"></script>
 <script src="finance-assistant-help.js"></script>
 <script src="finance-assistant-controller.js"></script>
@@ -3310,5 +3311,6 @@ render();
   });
 })();
 </script>
+-->
 </body>
 </html>
