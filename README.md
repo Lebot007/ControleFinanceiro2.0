@@ -1,12 +1,10 @@
 # 💰 Fluxo — Finanças Pessoais
 
-Organizador financeiro pessoal completo que roda **100% no navegador**: contas, receitas, despesas, cartões de crédito, parcelas, orçamento, metas, relatórios e um **assistente com IA de verdade** (agente autônomo com Tool Calling) que automatiza tudo por conversa.
+Organizador financeiro pessoal no navegador: contas, receitas, despesas, cartões, parcelas, orçamento, metas e relatórios. O assistente interpreta pedidos em português e prepara cadastros no próprio Fluxo.
 
-🔗 **Acesso o app:** <https://lebot007.github.io/ControleFinanceiro2.0/>
+**Acesse:** <https://lebot007.github.io/ControleFinanceiro2.0/>
 
-> 🔒 **Privacidade primeiro:** seus dados financeiros (lançamentos, contas, memória, relatórios) ficam salvos **apenas no seu navegador**. Para o assistente “pensar”, apenas o **texto da conversa + o contexto necessário** é enviado a um serviço de IA gratuito (sem cadastro, sem chave) — os dados em si nunca saem do seu computador.
-
----
+Os dados e o processamento do assistente permanecem no navegador. O assistente não envia conversas, não guarda histórico após fechar o painel e não usa API externa. Faça backups regularmente: limpar os dados do site pode apagar os seus registros. A senha é um bloqueio da interface, não criptografa o armazenamento do navegador.
 
 ## ✨ O que ele faz
 
@@ -25,40 +23,18 @@ Organizador financeiro pessoal completo que roda **100% no navegador**: contas, 
 - **PWA**: instala como aplicativo e funciona offline
 - **Tema claro/escuro**
 
-### 🤖 Assistente com IA (agente autônomo, estilo Pierre)
-Um **agente de IA real** em português — nada de respostas programadas: ele **raciocina** sobre o que você escreve, **decide sozinho** o que fazer, executa ações de verdade no app (via *Tool Calling*) e **aprende** com a conversa. Com **memória persistente**, **modo ensino** e **planejamento contextual**, na estética minimalista que segue o tema do site:
+### Assistente financeiro local
 
-| Você fala | Ele faz |
+Abra **Assistente financeiro** e escreva como falaria normalmente. Ele monta uma prévia, pede o que estiver faltando e só grava quando você toca em **Confirmar**.
+
+| Pedido | O que prepara |
 |---|---|
-| “crie as contas Inter com 1905, Cauda com 255 e Infinitepay com 146” | **Multi-ação**: cria as 3 contas de uma vez |
-| “criar cartão Nubank com limite 5000” | Cadastra o cartão |
-| “cadastrar despesa de mercado 250,50” | Lança a despesa (infere categoria, data e conta) |
-| “quanto sobrou do meu salário depois que paguei o aluguel?” | **Raciocina**: cruza memória + lançamentos reais |
-| “gastei 30 com uber ontem” | Lança ontem, categoria Transporte |
-| “recebi 3000 de salário” | Registra a receita e **memoriza o salário** |
-| “comprei 200 no cartão Nubank” | Compra no cartão (pendente até a fatura) |
-| “transferir 500 do Inter para a Poupança” | Transfere entre contas |
-| “pagar fatura do Nubank” | Quita a fatura do ciclo atual |
-| “relatório do mês em PDF” | **Gera e entrega o PDF no chat** |
-| “qual meu saldo?” / “resumo do mês” | Consulta tudo |
-| “lembre-se que meu salário é 3000” | **Memoriza** (e também aprende sozinho, sem comando) |
-| “edite a memória: X para Y” / “esqueça X” | **Edita/apaga** fatos da memória |
-| “o que você sabe sobre mim?” | Abre a **Minha Memória** (ver/editar/apagar) |
-| “como recupero minha senha?” / “como cadastro um cartão?” | **Ensina o passo a passo** do site |
-| “tenho apenas 40 reais para gastar” | **Planeja** com o contexto e com a memória |
-| “orcamento 4000” / “meta de economia 500” | Define orçamento e metas |
-| “desfazer” | Reverte a última ação |
+| “Cria uma conta Nubank com saldo de R$ 500” | Uma conta com saldo inicial de R$ 500 |
+| “Cadastra um cartão Inter com limite de R$ 2.000” | Um cartão novo |
+| “Gastei 35,90 com mercado ontem, na conta Nubank” | Uma despesa com o valor e data interpretados |
+| “Recebi 120 de freelance” | Uma receita, perguntando a conta quando necessário |
 
-**Como o agente funciona (arquitetura autônoma):**
-
-1. **O cérebro** (`agente.js`) é um loop de agente no navegador: a mensagem (com **memória** e **contexto financeiro real** injetados no System Prompt) vai para um LLM gratuito e **sem chave nem cadastro** — a API pública da [Pollinations](https://pollinations.ai) (endpoint compatível com OpenAI, modelo GPT-OSS 20B com *Tool Calling*).
-2. **As mãos** são 18 ferramentas que o modelo invoca sozinho — criar contas/cartões, lançar transações, transferir, pagar faturas, consultar saldos/resumos/lançamentos, gerar PDF, definir orçamento/metas, navegar, trocar tema, desfazer e **gerenciar a memória** (salvar/buscar/editar/apagar). O loop executa cada ferramenta no app e devolve o resultado ao modelo, quantas rodadas forem necessárias.
-3. **A memória** (`memoria.js`) é a camada de longo prazo: fatos, preferências e perfil ficam no navegador (`fluxo.memory.v1`), são injetados a cada interação (padrão RAG) e o agente **aprende sozinho** — se você comentar que odeia fast food, ele guarda e usa no planejamento. Conflitos (salário antigo vs. novo) são confirmados antes de atualizar; fatos inúteis (“oi”) são rejeitados; tudo é visível e apagável no ícone de livro (**Minha Memória**).
-4. **Resiliência**: se o serviço de IA estiver fora, o agente responde com bom humor (“meu cérebro deu um nó”) em vez de quebrar. O tier gratuito limita a ~1 geração a cada ~37 s por IP — ações com várias etapas podem levar alguns segundos a mais, e o painel mostra o que ele está fazendo a cada passo.
-
-O histórico da conversa fica salvo no navegador, e o assistente segue o tema claro/escuro do site automaticamente.
-
----
+O interpretador é especializado nesses cadastros, não é um modelo generativo nem um consultor financeiro. Ele aceita variações de escrita e alguns erros comuns. Não executa código, não muda permissões, não transfere dinheiro nem altera ou apaga cadastros existentes. Em pedidos ambíguos, pede esclarecimento em vez de escolher um valor ou conta no chute. O chat usa valores em BRL; os formulários continuam disponíveis para outras moedas e operações.
 
 ## 🚀 Como usar
 
@@ -69,26 +45,21 @@ O histórico da conversa fica salvo no navegador, e o assistente segue o tema cl
    python3 -m http.server 8080
    ```
 3. Na primeira abertura, escolha **“Começar do zero”** ou **“Ver com dados de exemplo”**.
-4. Toque no botão **✨ do assistente** (canto inferior direito) e peça o que precisar.
+4. Toque no botão **Assistente financeiro** na barra do aplicativo e peça o que precisar.
 
 ---
 
-## 🗂️ Estrutura
+## Estrutura e testes
 
-| Arquivo | Papel |
-|---|---|
-| `index.html` | Aplicação principal (SPA em arquivo único) |
-| `agente.js` | **O cérebro do assistente**: loop de agente autônomo (LLM + 18 ferramentas de Tool Calling) |
-| `ai.js` + `ai.css` | Interface do chat (painel, bolhas, cartões, PDF, modal de memória) — sem regras de conversa |
-| `memoria.js` | **Memória persistente do assistente** (CRUD + validação + conflitos + RAG) |
-| `relatorio-pdf.js` | Gerador de PDF sem dependências |
-| `login.html` | Tela de desbloqueio por senha |
-| `fluxo-cards.html` | “Grimório das Fortunas” — carta RPG gerada a partir de um backup |
-| `sw.js` + `manifest.webmanifest` | Service worker (offline) e manifesto PWA |
+- `index.html` — interface, finanças e integração com armazenamento local.
+- `finance-assistant-*.js` e `finance-assistant.css` — interpretação, confirmação, cadastros e painel local.
+- `finance-data-guard.js` — validação de backup e exportação segura.
+- `login.html` — bloqueio opcional de interface e recuperação.
+- `fluxo-cards.html` — Grimório das Fortunas.
+- `sw.js` e `manifest.webmanifest` — instalação e funcionamento offline.
+- `testes` — testes sintéticos com dados fictícios. O conjunto antigo de 100 testes documenta uma versão anterior que usava Pollinations: não faz parte da validação local atual.
 
-## 🛠️ Tecnologias
-
-HTML, CSS e JavaScript puros — sem frameworks, sem build. Gráficos em SVG, PDF gerado à mão (PDF 1.4 + Helvetica/WinAnsi). O agente de IA roda no navegador via API pública da Pollinations (OpenAI-compatível, tier gratuito anônimo, sem chave). Os dados persistem em `localStorage`.
+Não é necessário instalar dependências para usar o site.
 
 ## 📄 Licença
 

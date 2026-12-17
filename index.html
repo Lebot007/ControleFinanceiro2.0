@@ -2,12 +2,13 @@
 <html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5JiQgOuNurDK3TIZx/uqu6K3rPgq/zgMUY4a26AoNJE=' 'sha256-VOvko1mNrNnjcKMk01OpUmgllRVBTqBesqc3MeQoRhQ=' 'sha256-1A+3ahK/5qe/t1/zltbBvyPwR1ebtWsPL79CW1CtZk8='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <style>html{background:#f1f3ee;color-scheme:light}html[data-theme="dark"]{background:#0c1310;color-scheme:dark}</style>
 <script>
 try{
 var _s=JSON.parse(localStorage.getItem("fluxo.v1")||"null");
 if(_s&&_s.settings&&_s.settings.theme==="dark")document.documentElement.setAttribute("data-theme","dark");
-if(localStorage.getItem("fluxo.lock.v1")&&localStorage.getItem("fluxo.unlocked")!=="1")location.replace("login.html");
+if(localStorage.getItem("fluxo.lock.v1")&&sessionStorage.getItem("fluxo.unlocked")!==JSON.parse(localStorage.getItem("fluxo.lock.v1")).hash)location.replace("login.html");
 }catch(e){}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
@@ -21,10 +22,6 @@ if(localStorage.getItem("fluxo.lock.v1")&&localStorage.getItem("fluxo.unlocked")
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<!-- Assistente de IA: DESATIVADO temporariamente (a pedido do dono). A lógica e os
-     arquivos continuam no repositório, intactos. Para reativar, descomente a linha
-     abaixo e os 4 <script> no fim do <body>. -->
-<!-- <link rel="stylesheet" href="ai.css"> -->
 <style>
 :root{
 --bg:#f1f3ee; --surface:#ffffff; --surface2:#f7f8f4; --ink:#16241e; --ink2:#5d6d64;
@@ -306,6 +303,8 @@ body{background:#fff}#main{margin:0}#view{padding:0;max-width:none;animation:non
 .print-only{display:block;margin-bottom:18px}
 }
 </style>
+<link rel="stylesheet" href="finance-assistant.css">
+<script src="finance-data-guard.js"></script>
 </head>
 <body>
 <noscript><p style="padding:20px">O Fluxo precisa de JavaScript habilitado para funcionar.</p></noscript>
@@ -348,13 +347,16 @@ const MESES3 = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const pad = n => String(n).padStart(2, "0");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
-const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const fromISO = s => { const [a,b,c] = String(s).split("-").map(Number); return new Date(a, b-1, c); };
+const isoOf = d => `${String(d.getFullYear()).padStart(4,"0")}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromISO = s => {
+const [a,b,c] = String(s).split("-").map(Number), d = new Date(0);
+d.setHours(0,0,0,0); d.setFullYear(a,b-1,c); return d;
+};
 const todayISO = () => isoOf(new Date());
-const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(fromISO(s).getTime());
+const validDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !s.startsWith("0000") && isoOf(fromISO(s))===s;
 const addDays = (iso, n) => { const d = fromISO(iso); d.setDate(d.getDate()+n); return isoOf(d); };
-const addMonths = (iso, n) => {
-const d = fromISO(iso), day = d.getDate();
+const addMonths = (iso, n, anchorDay) => {
+const d = fromISO(iso), day = anchorDay ?? d.getDate();
 d.setDate(1); d.setMonth(d.getMonth()+n);
 const last = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
 d.setDate(Math.min(day, last)); return isoOf(d);
@@ -416,7 +418,9 @@ goals:{saveMonthly:0, netWorth:0},
 demo:false, initialized:false
 };
 }
+let lastRaw=null, lastGood=null, unreadableLedger=false;
 let state = loadState() || defaultState();
+lastGood=structuredClone(state);
 const ui = {
 per:{ dashboard:{period:"mes",from:"",to:""}, reports:{period:"mes",from:"",to:""}, csv:{period:"all",from:"",to:""} },
 txF:{q:"",type:"",cat:"",acc:"",status:"",method:"",from:"",to:"",sort:"date-desc",_focus:false},
@@ -426,12 +430,13 @@ let _billGroups = {};
 let _viewIds = {lanc:[], contas:[], receitas:[]};
 function loadState(){
 try{
-const raw = localStorage.getItem(DB_KEY);
-if(!raw) return null;
-const d = JSON.parse(raw);
-if(d && d.meta && d.meta.app === APP_ID) return mergeDefaults(d);
-}catch(e){ console.warn("Falha ao ler dados locais", e); }
-return null;
+const raw=localStorage.getItem(DB_KEY);
+lastRaw=raw;
+if(raw===null)return null;
+const d=JSON.parse(raw);
+if(d?.meta?.app!==APP_ID || (d.meta.version!=null&&d.meta.version!==1))throw Error("Formato desconhecido");
+return mergeDefaults({...FinanceDataGuard.normalize(d),meta:{app:APP_ID,version:1,createdAt:typeof d.meta.createdAt==="string"?d.meta.createdAt:undefined}});
+}catch(e){unreadableLedger=true; console.warn("Dados locais não carregados. O original foi preservado.",e);return null;}
 }
 function mergeDefaults(d){
 const base = defaultState();
@@ -443,15 +448,36 @@ out.transfers = out.transfers.filter(t=>t && typeof t==="object");
 out.transfers.forEach(t=>{ if(!t.id) t.id = uid(); });
 return out;
 }
-function save(){ try{ localStorage.setItem(DB_KEY, JSON.stringify(state)); }catch(e){ toast("Não foi possível salvar (armazenamento cheio?).", "err"); } }
+function persist(draft, restore=false) {
+if(unreadableLedger&&!restore) return false;
+try{
+if(localStorage.getItem(DB_KEY)!==lastRaw)return false;
+const raw=JSON.stringify(draft);
+if(raw!==lastRaw)localStorage.setItem(DB_KEY,raw);
+lastRaw=raw;lastGood=structuredClone(draft);unreadableLedger=false;
+return true;
+}catch(e){return false;}
+}
+function save(){
+if(persist(state))return true;
+state=structuredClone(lastGood);
+try{
+while(modalStack.length)modalStack.at(-1)._close();
+applyTheme();render();
+}catch(e){console.warn("Não foi possível atualizar a tela após falha de armazenamento",e);}
+toast(unreadableLedger?"Os dados originais foram preservados. Restaure um backup válido nas Configurações.":"Não foi possível salvar. Se outra aba mudou os dados, recarregue antes de tentar novamente.","err");
+return false;
+}
 /* ---------- Bloqueio / senha de acesso ---------- */
 const LOCK_KEY = "fluxo.lock.v1", UNLOCK_KEY = "fluxo.unlocked";
 function lockGet(){ try{ const r = localStorage.getItem(LOCK_KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
 function lockSet(o){ localStorage.setItem(LOCK_KEY, JSON.stringify(o)); }
 function lockClear(){ localStorage.removeItem(LOCK_KEY); }
-const isUnlocked = () => localStorage.getItem(UNLOCK_KEY) === "1";
-const setUnlocked = () => localStorage.setItem(UNLOCK_KEY, "1");
-const setLocked = () => localStorage.removeItem(UNLOCK_KEY);
+const isUnlocked = () => {const l=lockGet();return !!l?.hash&&sessionStorage.getItem(UNLOCK_KEY)===l.hash;};
+const setUnlocked = () => {const l=lockGet(); if(l?.hash) sessionStorage.setItem(UNLOCK_KEY,l.hash);};
+const setLocked = () => {sessionStorage.removeItem(UNLOCK_KEY);localStorage.removeItem(UNLOCK_KEY);};
+window.addEventListener("storage",e=>{if(e.key===LOCK_KEY && lockGet()&&!isUnlocked()) location.replace("login.html");});
+window.addEventListener("pageshow",()=>{if(lockGet()&&!isUnlocked()) location.replace("login.html");});
 async function sha256hex(str){
 const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
 return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -556,10 +582,7 @@ if (r.cardId && !cardIds.has(r.cardId)) { r.cardId = null; fixes++; }
 });
 /* Transferências entre contas: descarta órfãs e normaliza campos */
 if (state.transfers.length) {
-const beforeT = state.transfers.length;
-state.transfers = state.transfers.filter(t =>
-t && t.from && t.to && t.from !== t.to && accIds.has(t.from) && accIds.has(t.to));
-if (state.transfers.length !== beforeT) fixes += beforeT - state.transfers.length;
+if (state.transfers.some(t=>!accIds.has(t.from)||!accIds.has(t.to))) warnings.push("Há transferências antigas sem uma conta vinculada. Foram preservadas e não alteram o saldo.");
 state.transfers.forEach(t => {
 if (!validDate(t.date)) { t.date = todayISO(); fixes++; }
 t.value = Math.max(0, Math.round(+t.value || 0));
@@ -595,7 +618,7 @@ warnings.push("O armazenamento local está ficando cheio. Considere exportar um 
 }
 } catch(e) {}
 if (fixes > 0) {
-save();
+if(!save())return;
 toast(`${fixes} pequena(s) inconsistência(s) de dados corrigida(s) automaticamente.`, "warn");
 }
 warnings.forEach(w => toast(w, "warn"));
@@ -604,13 +627,19 @@ warnings.forEach(w => toast(w, "warn"));
 const catById  = id => state.categories.find(c=>c.id===id);
 const accById  = id => state.accounts.find(a=>a.id===id);
 const cardById = id => state.cards.find(c=>c.id===id);
-function txStatus(t){ if(t.status === "pago") return "pago"; return t.date < todayISO() ? "vencido" : "pendente"; }
+function txDueDate(t){
+const card = t.type==="despesa" && t.cardId ? cardById(t.cardId) : null;
+return card ? invoiceDueDate(t.date,card) : t.date;
+}
+function txStatus(t){ if(t.status === "pago") return "pago"; return txDueDate(t) < todayISO() ? "vencido" : "pendente"; }
 function accountBalance(acc){
 let b = acc.initial || 0;
 for(const t of state.transactions) if(t.status==="pago" && t.accountId===acc.id) b += t.type==="receita" ? t.value : -t.value;
 /* Transferências entre contas: saem da origem e entram no destino.
    O patrimônio total não muda — o dinheiro apenas troca de lugar. */
+const existing=new Set(state.accounts.map(a=>a.id));
 for(const t of state.transfers){
+if(!existing.has(t.from)||!existing.has(t.to)) continue;
 if(t.to === acc.id) b += t.value;
 else if(t.from === acc.id) b -= t.value;
 }
@@ -677,13 +706,20 @@ function invoiceMonthKey(iso, closeDay){
 const cd = Math.min(Math.max(+closeDay||1,1),28);
 return fromISO(iso).getDate() > cd ? monthKey(addMonths(iso,1)) : monthKey(iso);
 }
+function invoiceDueDate(date,card){
+const close = Number(card.closeDay), due = Number(card.dueDay);
+if(!validDate(date) || !Number.isInteger(close) || close<1 || close>28 || !Number.isInteger(due) || due<1 || due>28) return date;
+const month = invoiceMonthKey(date,close);
+/* A data de vencimento precisa vir depois do fechamento da fatura. */
+return due>close ? `${month}-${pad(due)}` : addMonths(`${month}-${pad(due)}`,1);
+}
 function cardStats(card){
 const inst = state.transactions.filter(t=>t.cardId===card.id && t.type==="despesa");
 const open = inst.filter(t=>t.status!=="pago");
 const used = open.reduce((s,t)=>s+t.value,0);
 const now = todayISO(), mk = invoiceMonthKey(now, card.closeDay);
 const invoiceNow = inst.filter(t=>invoiceMonthKey(t.date, card.closeDay)===mk).reduce((s,t)=>s+t.value,0);
-const overdue = open.filter(t=>t.date<now).reduce((s,t)=>s+t.value,0);
+const overdue = open.filter(t=>invoiceDueDate(t.date,card)<now).reduce((s,t)=>s+t.value,0);
 return {used, open:open.length, invoiceNow, overdue, available:Math.max(0,(card.limit||0)-used)};
 }
 /* Seleção em lote */
@@ -711,14 +747,15 @@ el.indeterminate = n>0 && n<ids.length;
 });
 }
 /* ---------- 4. Recorrências e parcelas ---------- */
-function advanceDate(iso, freq, every){
-every = Math.max(1, +every||1);
-if(freq==="mensal")  return addMonths(iso, every);
+function advanceDate(iso, freq, every, start){
+every = Math.max(1, Math.trunc(+every)||1);
+const anchor = validDate(start) ? fromISO(start).getDate() : undefined;
+if(freq==="mensal")  return addMonths(iso, every, anchor);
 if(freq==="semanal") return addDays(iso, 7*every);
-if(freq==="anual")   return addMonths(iso, 12*every);
+if(freq==="anual")   return addMonths(iso, 12*every, anchor);
 return addDays(iso, every);
 }
-function materializeRecurrence(r){
+function materializeRecurrence(r, dates){
 if(!r.active) return;
 const freq = r.freq || "mensal";
 let horizon;
@@ -727,22 +764,36 @@ else if(freq==="anual")   horizon = addMonths(todayISO(), 24);
 else                      horizon = addDays(todayISO(), 180);
 let guard = 0;
 const MAXGEN = 1200;
-while(r.nextDate && guard++ < MAXGEN){
+while(validDate(r.nextDate) && guard++ < MAXGEN){
 if(r.endMode==="date" && r.endDate && r.nextDate > r.endDate){ r.active=false; break; }
 if(r.endMode==="count" && r.generated >= (r.count||0)){ r.active=false; break; }
 if(r.endMode!=="date" && r.endMode!=="count" && r.nextDate > horizon){ break; }
+if(!dates) dates = new Set(state.transactions.filter(t=>t.recurrenceId===r.id).map(t=>t.date));
+if(!dates.has(r.nextDate)){
 state.transactions.push({
 id:uid(), type:r.type, desc:r.desc, value:r.value, date:r.nextDate,
 categoryId:r.categoryId, accountId:r.accountId||null, cardId:r.cardId||null,
 payMethod:r.payMethod||"Pix", status:"pendente", note:r.note||"",
 recurrenceId:r.id, recIndex:(r.generated||0)+1
 });
-r.nextDate = advanceDate(r.nextDate, r.freq, r.every);
+dates.add(r.nextDate);
+}
+r.nextDate = advanceDate(r.nextDate, freq, r.every, r.start);
 r.generated = (r.generated||0)+1;
 }
 }
-const materializeAll = () => state.recurrences.forEach(materializeRecurrence);
+const materializeAll = () => {
+const dates = new Map();
+for(const t of state.transactions){
+if(!t.recurrenceId) continue;
+if(!dates.has(t.recurrenceId)) dates.set(t.recurrenceId,new Set());
+dates.get(t.recurrenceId).add(t.date);
+}
+state.recurrences.forEach(r=>materializeRecurrence(r,dates.get(r.id)||new Set()));
+};
+const canSplitInstallments = (value,n) => Number.isSafeInteger(value) && Number.isInteger(n) && n>=2 && n<=120 && value>=n;
 function createInstallments({type, desc, value, firstDate, n, categoryId, accountId, cardId, payMethod, note}){
+if(!canSplitInstallments(value,n)) throw new RangeError("Cada parcela deve ter ao menos um centavo.");
 const groupId = uid();
 const base = Math.floor(value/n), rest = value - base*n;
 for(let i=0;i<n;i++){
@@ -1127,6 +1178,7 @@ count: endMode==="count" ? Math.max(1,+q("#f-rec-count").value||1) : null };
 if(useInst){
 const n = +q("#f-inst-n").value, fd = q("#f-inst-d").value;
 if(!validDate(fd)) return toast("Informe a data da primeira parcela.", "err");
+if(!canSplitInstallments(value,n)) return toast("Cada parcela deve ter ao menos um centavo.", "err");
 instPlan = {n, fd};
 }
 const saveBtn = q("[data-save]");
@@ -1137,8 +1189,11 @@ if(ov._saving) return;
 beginSave();
 const finalAcc = isCard ? (pickAcc || (edit ? edit.accountId : null)) : accId;
 if(edit){
+const previousPaidDate = edit.status==="pago" && (validDate(edit.paidDate) ? edit.paidDate : edit.date);
 Object.assign(edit, {type, desc, value, date, categoryId:catId, accountId:finalAcc, cardId, payMethod:method, status, note});
-save(); ov._close(); render(); return toast("Lançamento atualizado.");
+if(status==="pago") edit.paidDate=validDate(previousPaidDate) ? previousPaidDate : todayISO();
+else delete edit.paidDate;
+if(!save())return; ov._close(); render(); return toast("Lançamento atualizado.");
 }
 if(useRec){
 state.recurrences.push({
@@ -1147,18 +1202,18 @@ freq:recPlan.freq, every:recPlan.every, start:date, nextDate:date,
 endMode:recPlan.endMode, endDate:recPlan.endDate, count:recPlan.count,
 note, active:true, generated:0
 });
-materializeAll(); save(); ov._close(); render();
+materializeAll(); if(!save())return; ov._close(); render();
 return toast("Recorrência criada e lançamentos futuros gerados.");
 }
 if(useInst){
 const gid = createInstallments({type, desc, value, firstDate:instPlan.fd, n:instPlan.n, categoryId:catId, accountId:accId, cardId, payMethod:method, note});
 if(status==="pago" && finalAcc){ state.transactions.forEach(t=>{ if(t.groupId===gid){ t.status="pago"; t.accountId=finalAcc; t.paidDate=todayISO(); } }); }
-save(); ov._close(); render();
+if(!save())return; ov._close(); render();
 return toast(`${instPlan.n} parcelas geradas (${fmtMoney(Math.round(value/instPlan.n))} cada).`);
 }
 state.transactions.push({id:uid(), type, desc, value, date, categoryId:catId, accountId:finalAcc, cardId, payMethod:method, status, note,
 paidDate: status==="pago" ? todayISO() : undefined});
-save(); ov._close(); render();
+if(!save())return; ov._close(); render();
 return toast(type==="receita" ? "Receita adicionada." : "Despesa adicionada.");
 };
 const paidCardPick = status==="pago" && isCard && !(edit && edit.accountId);
@@ -1242,10 +1297,14 @@ endMode, endDate:endMode==="date"?q("#r-date").value:null,
 count:endMode==="count"?Math.max(1,+q("#r-count").value||1):null, note:q("#r-note").value.trim()};
 if(edit){
 const oldStart = rec.start;
-Object.assign(rec,data);
+const completed = (rec.endMode==="count" && rec.generated>=rec.count) ||
+(rec.endMode==="date" && rec.nextDate && rec.nextDate>rec.endDate);
+Object.assign(rec,data,{start});
 if(oldStart!==start){
-state.transactions = state.transactions.filter(t=>!(t.recurrenceId===rec.id && t.date>=todayISO()));
+const today = todayISO();
+state.transactions = state.transactions.filter(t=>!(t.recurrenceId===rec.id && t.status!=="pago" && t.date>=today));
 rec.nextDate=start; rec.generated=0;
+if(completed) rec.active=true;
 } else {
 /* Editou valor/descrição/etc. sem mudar a data inicial: replica também para as
    ocorrências futuras ainda pendentes, para não ficarem com dados defasados. */
@@ -1261,7 +1320,7 @@ materializeRecurrence(rec);
 state.recurrences.push({id:uid(), active:true, generated:0, nextDate:start, start, ...data});
 materializeAll();
 }
-save(); ov._close(); render(); toast(edit?"Recorrência atualizada.":"Recorrência criada.");
+if(!save())return; ov._close(); render(); toast(edit?"Recorrência atualizada.":"Recorrência criada.");
 };
 }
 function openCategoryModal(cat){
@@ -1295,7 +1354,7 @@ confirmModal({title:"Excluir categoria", danger:true, okLabel:"Excluir",
 msg:`Excluir a categoria <b>${esc(cat.name)}</b>?`,
 onOk:()=>{ delete state.budgets.categories[cat.id];
 state.categories=state.categories.filter(x=>x.id!==cat.id);
-save(); ov._close(); render(); toast("Categoria excluída."); }});
+if(!save())return; ov._close(); render(); toast("Categoria excluída."); }});
 };
 q("[data-save]").onclick=()=>{
 const name=q("#c-name").value.trim();
@@ -1307,7 +1366,7 @@ ov._saving=true;
 const saveBtn=q("[data-save]"); if(saveBtn) saveBtn.disabled=true;
 if(edit) Object.assign(cat,{name,icon:ic,color:co});
 else state.categories.push({id:uid(),name,type:t,icon:ic,color:co});
-save(); ov._close(); render(); toast(edit?"Categoria atualizada.":"Categoria criada.");
+if(!save())return; ov._close(); render(); toast(edit?"Categoria atualizada.":"Categoria criada.");
 };
 }
 function openAccountModal(acc){
@@ -1331,7 +1390,7 @@ ov._saving=true;
 const saveBtn=q("[data-save]"); if(saveBtn) saveBtn.disabled=true;
 const data={name,type:q("#a-type").value,institution:q("#a-inst").value.trim(),initial:getMoney(q("#a-init")),note:q("#a-note").value.trim()};
 if(edit) Object.assign(acc,data); else state.accounts.push({id:uid(),createdAt:todayISO(),...data});
-save(); ov._close(); render(); toast(edit?"Conta atualizada.":"Conta criada.");
+if(!save())return; ov._close(); render(); toast(edit?"Conta atualizada.":"Conta criada.");
 };
 }
 function openCardModal(card){
@@ -1365,7 +1424,7 @@ const saveBtn=q("[data-save]"); if(saveBtn) saveBtn.disabled=true;
 const data={name,bank:q("#k-bank").value.trim(),limit:getMoney(q("#k-limit")),
 closeDay:+q("#k-close").value,dueDay:+q("#k-due").value,color,active:q("#k-active").checked};
 if(edit) Object.assign(card,data); else state.cards.push({id:uid(),...data});
-save(); ov._close(); render(); toast(edit?"Cartão atualizado.":"Cartão criado.");
+if(!save())return; ov._close(); render(); toast(edit?"Cartão atualizado.":"Cartão criado.");
 };
 }
 function openQuickModal(){
@@ -1390,8 +1449,8 @@ if(k==="transfer") openTransferModal();
 function payTransaction(t){
 const refreshCardModals=()=>modalStack.forEach(o=>{ if(o.dataset.cardDetail&&o._refresh) o._refresh(); });
 const doPay=accId=>{ if(accId) t.accountId=accId;
-t.status="pago"; t.paidDate=todayISO(); save(); render(); refreshCardModals(); toast("Marcado como pago."); };
-if(t.status==="pago"){ t.status="pendente"; delete t.paidDate; save(); render(); refreshCardModals(); return toast("Voltou para pendente.","warn"); }
+t.status="pago"; t.paidDate=todayISO(); if(!save())return; render(); refreshCardModals(); toast("Marcado como pago."); };
+if(t.status==="pago"){ t.status="pendente"; delete t.paidDate; if(!save())return; render(); refreshCardModals(); return toast("Voltou para pendente.","warn"); }
 if(t.cardId && !t.accountId) return accountPickModal(doPay, "Pagar com qual conta?");
 doPay();
 }
@@ -1410,17 +1469,17 @@ foot:`<button class="btn btn-ghost" data-x>Cancelar</button>
 <button class="btn btn-danger" data-all>Todas as ${mates.length}</button>`});
 ov.querySelector("[data-x]").onclick=ov._close;
 ov.querySelector("[data-one]").onclick=()=>{ov._close();
-state.transactions=state.transactions.filter(x=>x.id!==t.id); save(); render(); toast("Parcela excluída.");};
+state.transactions=state.transactions.filter(x=>x.id!==t.id); if(!save())return; render(); toast("Parcela excluída.");};
 ov.querySelector("[data-from]").onclick=()=>{ov._close();
 confirmModal({title:"Excluir próximas parcelas",danger:true,okLabel:`Excluir ${remaining} parcela(s)`,
 msg:`Excluir a parcela <b>${t.installment}</b> e as próximas de <b>${esc(t.desc)}</b>?<br>Essa ação não pode ser desfeita.`,
 onOk:()=>{const ids=new Set(mates.filter(x=>(x.installment||0)>=(t.installment||0)).map(x=>x.id));
-state.transactions=state.transactions.filter(x=>!ids.has(x.id)); save(); render(); toast(`${ids.size} parcela(s) excluída(s).`);}});};
+state.transactions=state.transactions.filter(x=>!ids.has(x.id)); if(!save())return; render(); toast(`${ids.size} parcela(s) excluída(s).`);}});};
 ov.querySelector("[data-all]").onclick=()=>{ov._close();
 confirmModal({title:"Excluir parcelamento completo",danger:true,okLabel:`Excluir todas (${mates.length})`,
 msg:`Excluir <b>todas as ${mates.length} parcelas</b> de <b>${esc(t.desc)}</b> de uma só vez?<br>Essa ação não pode ser desfeita.`,
 onOk:()=>{const ids=new Set(mates.map(x=>x.id));
-state.transactions=state.transactions.filter(x=>!ids.has(x.id)); save(); render(); toast(`Parcelamento “${t.desc}” excluído por completo.`);}});};
+state.transactions=state.transactions.filter(x=>!ids.has(x.id)); if(!save())return; render(); toast(`Parcelamento “${t.desc}” excluído por completo.`);}});};
 return;
 }
 if(t.recurrenceId && rec){
@@ -1434,26 +1493,26 @@ foot:`<button class="btn btn-ghost" data-x>Cancelar</button>
 <button class="btn btn-danger" data-all>Todas (${sib.length}) + parar</button>`});
 ov.querySelector("[data-x]").onclick=ov._close;
 ov.querySelector("[data-one]").onclick=()=>{ov._close();
-state.transactions=state.transactions.filter(x=>x.id!==t.id); save(); render(); toast("Ocorrência excluída.");};
+state.transactions=state.transactions.filter(x=>x.id!==t.id); if(!save())return; render(); toast("Ocorrência excluída.");};
 ov.querySelector("[data-from]").onclick=()=>{ov._close();
 confirmModal({title:"Excluir próximas ocorrências",danger:true,okLabel:`Excluir ${future} e parar`,
 msg:`Excluir esta e as próximas ocorrências de <b>${esc(rec.desc)}</b> e interromper a geração automática?`,
 onOk:()=>{const ids=new Set(sib.filter(x=>x.date>=t.date).map(x=>x.id));
 state.transactions=state.transactions.filter(x=>!ids.has(x.id));
 rec.active=false; rec.nextDate=null;
-save(); render(); toast(`${ids.size} ocorrência(s) excluída(s); recorrência interrompida.`);}});};
+if(!save())return; render(); toast(`${ids.size} ocorrência(s) excluída(s); recorrência interrompida.`);}});};
 ov.querySelector("[data-all]").onclick=()=>{ov._close();
 confirmModal({title:"Excluir recorrência completa",danger:true,okLabel:`Excluir tudo (${sib.length})`,
 msg:`Excluir <b>todas as ${sib.length} ocorrências</b> de <b>${esc(rec.desc)}</b> e remover a recorrência?<br>Elas não voltarão a ser geradas.`,
 onOk:()=>{const ids=new Set(sib.map(x=>x.id));
 state.transactions=state.transactions.filter(x=>!ids.has(x.id));
 state.recurrences=state.recurrences.filter(r=>r.id!==rec.id);
-save(); render(); toast(`Recorrência “${rec.desc}” excluída por completo.`);}});};
+if(!save())return; render(); toast(`Recorrência “${rec.desc}” excluída por completo.`);}});};
 return;
 }
 confirmModal({title:"Excluir lançamento", danger:true, okLabel:"Excluir",
 msg:`Excluir <b>${esc(t.desc)}</b> (${fmtMoney(t.value)})?`,
-onOk:()=>{ state.transactions=state.transactions.filter(x=>x.id!==t.id); save(); render(); toast("Lançamento excluído."); }});
+onOk:()=>{ state.transactions=state.transactions.filter(x=>x.id!==t.id); if(!save())return; render(); toast("Lançamento excluído."); }});
 }
 /* Exclusão em lote */
 function bulkDeleteSel(key){
@@ -1471,7 +1530,7 @@ msg:`Você está prestes a excluir <b>${idset.size}</b> lançamento(s). Essa aç
 onOk:()=>{
 state.transactions = state.transactions.filter(t=>!idset.has(t.id));
 ui.sel[key].clear();
-save(); render(); toast(`${idset.size} lançamento(s) excluído(s).`);
+if(!save())return; render(); toast(`${idset.size} lançamento(s) excluído(s).`);
 }});
 }
 /* ---------- 9. Vistas ---------- */
@@ -1532,13 +1591,15 @@ const forecast = nw
 + state.transactions.filter(t=>t.status!=="pago"&&t.type==="receita").reduce((s,t)=>s+t.value,0)
 - state.transactions.filter(t=>t.status!=="pago"&&t.type==="despesa").reduce((s,t)=>s+t.value,0);
 const pend = state.transactions.filter(t=>t.status!=="pago"&&t.type==="despesa");
-const pendSum = pend.filter(t=>t.date>=todayISO()).reduce((s,t)=>s+t.value,0);
-const late = pend.filter(t=>t.date<todayISO());
+const today=todayISO();
+const dueDates = new Map(pend.map(t=>[t,txDueDate(t)]));
+const upcoming = pend.filter(t=>dueDates.get(t)>=today);
+const pendSum = upcoming.reduce((s,t)=>s+t.value,0);
+const late = pend.filter(t=>dueDates.get(t)<today);
 const lateSum = late.reduce((s,t)=>s+t.value,0);
 const invoiceSum = state.cards.reduce((s,c)=>s+cardStats(c).invoiceNow,0);
 const inv = invested();
-const today=todayISO();
-const nextDue = pend.filter(t=>t.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.value-b.value).slice(0,6);
+const nextDue = upcoming.sort((a,b)=>dueDates.get(a).localeCompare(dueDates.get(b))||a.value-b.value).slice(0,6);
 const months6 = lastMonths(6).map(m=>{
 const list=state.transactions.filter(t=>monthKey(t.date)===m.key);
 return {label:m.label,
@@ -1582,7 +1643,7 @@ ${kpi("wallet","Saldo atual",fmtMoney(nw),state.accounts.length+" conta(s)","#0e
 ${kpi("arrowUR","Receitas no período",fmtMoney(rec),txP.filter(t=>t.type==="receita").length+" lançamento(s)","#0e9f6e")}
 ${kpi("arrowDR","Despesas no período",fmtMoney(desp),txP.filter(t=>t.type==="despesa").length+" lançamento(s)","#dd4a48")}
 ${kpi("trendUp","Saldo previsto",fmtMoney(forecast),"caixa + pendências","#3b6ea8")}
-${kpi("inbox","Contas pendentes",fmtMoney(pendSum),pend.filter(t=>t.date>=today).length+" em aberto","#d98e1f")}
+${kpi("inbox","Contas pendentes",fmtMoney(pendSum),upcoming.length+" em aberto","#d98e1f")}
 ${kpi("alert","Contas vencidas",fmtMoney(lateSum),late.length+" atrasada(s)", late.length?"#dd4a48":"#8d99ae")}
 ${kpi("creditCard","Faturas do mês",fmtMoney(invoiceSum),"todos os cartões","#7048e8")}
 ${kpi("pig","Investido / guardado",fmtMoney(inv),"poupança + investimentos","#0ca678")}
@@ -1594,9 +1655,9 @@ ${kpi("pig","Investido / guardado",fmtMoney(inv),"poupança + investimentos","#0
 <div class="grid charts-2">
 <div class="card"><div class="card-h"><h3>Evolução do saldo</h3><span class="sub">caixa realizado</span></div>${chartArea(balanceSeries(8))}</div>
 <div class="card"><div class="card-h"><h3>Próximos vencimentos</h3><button class="btn btn-ghost btn-sm no-print" data-action="goto" data-route="contas">Ver todas</button></div>
-${nextDue.length? nextDue.map(t=>{ const c=catById(t.categoryId);
+${nextDue.length? nextDue.map(t=>{ const c=catById(t.categoryId), due=dueDates.get(t);
 return `<div class="bill"><span class="b-ic" style="background:${c?c.color+"22":"var(--surface2)"};color:${c?c.color:"var(--ink2)"}">${icon(c?c.icon:"dots",17)}</span>
-<span class="b-mid"><span class="b-name">${esc(t.desc)}</span><span class="b-sub">${fmtDateShort(t.date)} · ${daysBetween(today,t.date)===0?"hoje":"em "+daysBetween(today,t.date)+" dia(s)"}</span></span>
+<span class="b-mid"><span class="b-name">${esc(t.desc)}</span><span class="b-sub">${fmtDateShort(due)} · ${daysBetween(today,due)===0?"hoje":"em "+daysBetween(today,due)+" dia(s)"}</span></span>
 <span class="b-val num">${fmtMoney(t.value)}</span></div>`; }).join("")
 : emptyBlock("check","Tudo em dia","Nenhuma conta pendente nos próximos dias.")}
 </div>
@@ -1730,11 +1791,11 @@ if(!validDate(date)) return toast("Informe uma data válida.", "err");
 ov._saving = true; q("[data-save]").disabled = true;
 if(edit){
 Object.assign(edit, {from, to, value, date, desc, note, payMethod});
-save(); ov._close(); render();
+if(!save())return; ov._close(); render();
 return toast("Transferência atualizada.");
 }
 state.transfers.push({id:uid(), from, to, value, date, desc, note, payMethod, createdAt:new Date().toISOString()});
-save(); ov._close(); render();
+if(!save())return; ov._close(); render();
 toast(`${fmtMoney(value)} de ${af.name} para ${at.name}.`);
 };
 }
@@ -1744,7 +1805,7 @@ confirmModal({title:"Excluir transferência", danger:true, okLabel:"Excluir",
 msg:`Excluir a transferência de <b>${fmtMoney(t.value)}</b><br>de <b style="color:var(--ink)">${esc(a?a.name:"—")}</b> para <b style="color:var(--ink)">${esc(b?b.name:"—")}</b> (${fmtDate(t.date)})?<br><span style="color:var(--ink2)">O saldo das duas contas volta ao que era antes.</span>`,
 onOk:()=>{
 state.transfers = state.transfers.filter(x=>x.id!==t.id);
-save(); render(); if(!silent) toast("Transferência excluída.");
+if(!save())return; render(); if(!silent) toast("Transferência excluída.");
 }});
 }
 function bulkDeleteTransfers(){
@@ -1755,7 +1816,7 @@ confirmModal({title:"Excluir transferências selecionadas", danger:true, okLabel
 msg:`Excluir <b>${ids.size}</b> transferência(s), somando <b>${fmtMoney(total)}</b>?<br><span style="color:var(--ink2)">Os saldos das contas voltam ao que eram antes.</span>`,
 onOk:()=>{
 state.transfers = state.transfers.filter(t=>!ids.has(t.id));
-ui.sel.lancT.clear(); save(); render(); toast(`${ids.size} transferência(s) excluída(s).`);
+ui.sel.lancT.clear(); if(!save())return; render(); toast(`${ids.size} transferência(s) excluída(s).`);
 }});
 }
 function filteredTransfers(){
@@ -1922,12 +1983,15 @@ let bills=state.transactions.filter(t=>t.type==="despesa");
 if(f.cat) bills=bills.filter(t=>t.categoryId===f.cat);
 if(f.acc) bills=bills.filter(t=>t.accountId===f.acc||t.cardId===f.acc);
 const open=bills.filter(t=>t.status!=="pago");
+const dueDates=new Map(bills.map(t=>[t,txDueDate(t)]));
+const byDue=(a,b)=>dueDates.get(a).localeCompare(dueDates.get(b));
+const weekEnd=addDays(today,7);
 _billGroups={};
 const groups=[
-["late","Vencidas", open.filter(t=>t.date<today), "var(--down)"],
-["today","Vencendo hoje", open.filter(t=>t.date===today), "var(--warn)"],
-["week","Próximos 7 dias", open.filter(t=>t.date>today&&t.date<=addDays(today,7)), "var(--info)"],
-["later","Próximas", open.filter(t=>t.date>addDays(today,7)), "var(--brand)"],
+["late","Vencidas", open.filter(t=>dueDates.get(t)<today), "var(--down)"],
+["today","Vencendo hoje", open.filter(t=>dueDates.get(t)===today), "var(--warn)"],
+["week","Próximos 7 dias", open.filter(t=>dueDates.get(t)>today&&dueDates.get(t)<=weekEnd), "var(--info)"],
+["later","Próximas", open.filter(t=>dueDates.get(t)>weekEnd), "var(--brand)"],
 ];
 groups.forEach(([key,,items])=>{ _billGroups[key]=items; });
 const paidAll=bills.filter(t=>t.status==="pago").sort((a,b)=>(b.paidDate||b.date).localeCompare(a.paidDate||a.date));
@@ -1942,7 +2006,7 @@ return `<div class="bill">
 <input type="checkbox" data-ck="contas" data-id="${t.id}" ${ui.sel.contas.has(t.id)?"checked":""} aria-label="Selecionar conta">
 <span class="b-ic" style="background:${c?c.color+"22":"var(--surface2)"};color:${c?c.color:"var(--ink2)"}">${icon(c?c.icon:"dots",18)}</span>
 <span class="b-mid"><span class="b-name">${esc(t.desc)} ${noteBtn(t)} ${t.installment?`<span class="chip" style="background:var(--surface2);border:1px solid var(--line)">${t.installment}/${t.installments}</span>`:""}</span>
-<span class="b-sub">vence ${fmtDate(t.date)} · ${esc(t.payMethod||"")} ${t.cardId?"· "+esc(cardById(t.cardId)?.name||""):""}</span></span>
+<span class="b-sub">vence ${fmtDate(dueDates.get(t))} · ${esc(t.payMethod||"")} ${t.cardId?"· "+esc(cardById(t.cardId)?.name||""):""}</span></span>
 ${extra?`<span class="badge ${st}">${st==="pago"?"Paga":st==="vencido"?"Vencida":"Pendente"}</span>`:""}
 <span class="b-val num">${fmtMoney(t.value)}</span>
 <div class="row-actions" style="opacity:1">
@@ -1955,7 +2019,7 @@ if(showOpen){
 body += open.length? groups.map(([key,name,items,color])=> items.length?`
 <div class="bill-group"><h4 style="color:${color}">${name} <span class="count">${items.length} · ${fmtMoney(items.reduce((s,t)=>s+t.value,0))}</span>
 <button class="btn btn-ghost btn-sm no-print" style="margin-left:auto" data-action="pay-group" data-id="${key}">${icon("check",13)} Pagar todas (${items.length})</button></h4>
-${items.sort((a,b)=>a.date.localeCompare(b.date)).map(t=>row(t)).join("")}</div>`:"").join("")
+${items.sort(byDue).map(t=>row(t)).join("")}</div>`:"").join("")
 : `<div class="card">${emptyBlock("check","Nenhuma conta pendente","Você está em dia. Aproveite para planejar os próximos meses.","")}</div>`;
 }
 if(showPaid && paid.length){
@@ -1977,8 +2041,8 @@ ${state.accounts.map(a=>opt(a.id,a.name,f.acc===a.id)).join("")}${state.cards.ma
 </div>
 <div class="card stat-strip no-print" style="margin-bottom:18px">
 <div class="ss"><b class="num">${fmtMoney(totalOpen)}</b><span>total em aberto</span></div>
-<div class="ss"><b class="num" style="color:var(--down)">${open.filter(t=>t.date<today).length}</b><span>vencidas</span></div>
-<div class="ss"><b class="num" style="color:var(--warn)">${open.filter(t=>t.date===today).length}</b><span>hoje</span></div>
+<div class="ss"><b class="num" style="color:var(--down)">${groups[0][2].length}</b><span>vencidas</span></div>
+<div class="ss"><b class="num" style="color:var(--warn)">${groups[1][2].length}</b><span>hoje</span></div>
 <div class="ss"><b class="num">${open.length}</b><span>pendentes no total</span></div>
 <label class="sel-all" style="margin-left:auto"><input type="checkbox" data-ckall="contas"> Selecionar todas (${_viewIds.contas.length})</label>
 </div>
@@ -2146,7 +2210,7 @@ accountPickModal(accId=>{
 let n=0,sum=0;
 state.transactions.forEach(t=>{ if(t.cardId===card.id&&t.status!=="pago"&&invoiceMonthKey(t.date, card.closeDay)===mk){
 t.status="pago"; t.accountId=accId; t.paidDate=todayISO(); n++; sum+=t.value; } });
-save(); render(); toast(`Fatura paga: ${n} parcela(s), ${fmtMoney(sum)}.`);
+if(!save())return; render(); toast(`Fatura paga: ${n} parcela(s), ${fmtMoney(sum)}.`);
 refresh();
 }, "Pagar fatura com qual conta?");
 });
@@ -2292,7 +2356,7 @@ if(ov._saving) return;
 ov._saving=true;
 const saveBtn=ov.querySelector("[data-save]"); if(saveBtn) saveBtn.disabled=true;
 state.budgets.monthly=getMoney(ov.querySelector("#b-value"));
-save(); ov._close(); render(); toast("Orçamento atualizado.");
+if(!save())return; ov._close(); render(); toast("Orçamento atualizado.");
 };
 }
 function openCatLimitModal(catId){
@@ -2302,13 +2366,13 @@ const ov=openModal({title:`Limite — ${esc(c?c.name:"categoria")}`, body:`
 foot:`<button class="btn btn-ghost" data-clear>Remover limite</button><button class="btn btn-ghost" data-x>Cancelar</button><button class="btn btn-primary" data-save>${icon("check",15)} Salvar</button>`});
 initMoney(ov); setMoney(ov.querySelector("#cl-value"), state.budgets.categories[catId]||0);
 ov.querySelector("[data-x]").onclick=ov._close;
-ov.querySelector("[data-clear]").onclick=()=>{ delete state.budgets.categories[catId]; save(); ov._close(); render(); toast("Limite removido."); };
+ov.querySelector("[data-clear]").onclick=()=>{ delete state.budgets.categories[catId]; if(!save())return; ov._close(); render(); toast("Limite removido."); };
 ov.querySelector("[data-save]").onclick=()=>{
 if(ov._saving) return;
 ov._saving=true;
 const saveBtn=ov.querySelector("[data-save]"); if(saveBtn) saveBtn.disabled=true;
 state.budgets.categories[catId]=getMoney(ov.querySelector("#cl-value"));
-save(); ov._close(); render(); toast("Limite salvo.");
+if(!save())return; ov._close(); render(); toast("Limite salvo.");
 };
 }
 function openGoalModal(kind){
@@ -2325,7 +2389,7 @@ ov._saving=true;
 const saveBtn=ov.querySelector("[data-save]"); if(saveBtn) saveBtn.disabled=true;
 if(isSave) state.goals.saveMonthly=getMoney(ov.querySelector("#g-value"));
 else state.goals.netWorth=getMoney(ov.querySelector("#g-value"));
-save(); ov._close(); render(); toast("Meta salva.");
+if(!save())return; ov._close(); render(); toast("Meta salva.");
 };
 }
 function renderReports(){
@@ -2462,10 +2526,10 @@ ${state.demo
 <button class="btn btn-danger" data-action="wipe" aria-label="Apagar todos os dados">${icon("trash",15)} Apagar todos os dados</button>
 </div>
 </div>`;
-$("#set-cur").onchange=e=>{state.settings.currency=e.target.value;_fmtCache={};save();render();toast("Moeda atualizada.");};
-$("#set-date").onchange=e=>{state.settings.dateFormat=e.target.value;save();render();toast("Formato de data atualizado.");};
-$("#set-ms").onchange=e=>{state.settings.monthStart=+e.target.value;save();render();toast("Ciclo mensal atualizado.");};
-$("#set-theme").onclick=e=>{const b=e.target.closest("[data-th]"); if(b){state.settings.theme=b.dataset.th;applyTheme();save();render();}};
+$("#set-cur").onchange=e=>{state.settings.currency=e.target.value;_fmtCache={};if(!save())return;render();toast("Moeda atualizada.");};
+$("#set-date").onchange=e=>{state.settings.dateFormat=e.target.value;if(!save())return;render();toast("Formato de data atualizado.");};
+$("#set-ms").onchange=e=>{state.settings.monthStart=+e.target.value;if(!save())return;render();toast("Ciclo mensal atualizado.");};
+$("#set-theme").onclick=e=>{const b=e.target.closest("[data-th]"); if(b){state.settings.theme=b.dataset.th;applyTheme();if(!save())return;render();}};
 }
 /* ---------- 10. Backup / Importação / CSV ---------- */
 function exportJSON(){
@@ -2485,13 +2549,13 @@ try{ localStorage.setItem(AUTO_KEY, json); }catch(e){}
 return json;
 }
 function handleImportFile(file){
+if(file.size>FinanceDataGuard.MAX_BACKUP_BYTES)return toast("O backup excede o limite de 16 MB.","err");
 const rd=new FileReader();
 rd.onerror=()=>toast("Arquivo inválido.","err");
 rd.onload=()=>{
 let obj;
-try{ obj=JSON.parse(rd.result); }catch(e){ return toast("Arquivo inválido — não é um JSON válido.","err"); }
-if(!obj || typeof obj!=="object" || !obj.meta || obj.meta.app!==APP_ID || !obj.data || !Array.isArray(obj.data.transactions))
-return toast("Este backup não é compatível.","err");
+try{obj=FinanceDataGuard.backup(JSON.parse(rd.result));}
+catch(e){return toast(e instanceof SyntaxError?"Arquivo inválido: não é um JSON válido.":e.message,"err");}
 const d=obj.data;
 const counts={lanc:(d.transactions||[]).length, cat:(d.categories||[]).length, contas:(d.accounts||[]).length,
 cartoes:(d.cards||[]).length, recorr:(d.recurrences||[]).length, transf:(d.transfers||[]).length};
@@ -2509,11 +2573,22 @@ foot:`<button class="btn btn-ghost" data-x>Cancelar</button><button class="btn b
 ov.querySelector("[data-x]").onclick=ov._close;
 ov.querySelector("[data-ok]").onclick=()=>{
 const wantFile=ov.querySelector("#ck-backup").checked;
-const json=snapshotCurrent();
+let json;
+try {
+  if(unreadableLedger){
+    json=lastRaw;
+    if(json!==null)localStorage.setItem(AUTO_KEY,json);
+  }else{
+    json=snapshotCurrent();
+    if(localStorage.getItem(AUTO_KEY)!==json)throw Error("Não foi possível guardar os dados anteriores.");
+  }
+}catch(e){return toast("Não foi possível fazer a cópia anterior. Os dados não foram substituídos.","err");}
+const candidate=mergeDefaults({...d,meta:{app:APP_ID,version:1}});
+if(!persist(candidate,true))return toast("Não foi possível restaurar. Os dados não foram substituídos.","err");
+state=candidate;
 ov._close();
-if(wantFile) download(`backup-automatico-${todayISO()}.json`, json, "application/json");
-state=mergeDefaults({meta:{app:APP_ID,version:1}, ...d});
-materializeAll(); save(); _fmtCache={}; applyTheme(); render();
+if(wantFile&&json!==null)download(`backup-automatico-${todayISO()}.json`, json, "application/json");
+_fmtCache={}; applyTheme(); render();
 toast(wantFile?"Backup restaurado — cópia da versão anterior baixada.":"Backup restaurado com sucesso.");
 };
 };
@@ -2521,7 +2596,6 @@ rd.readAsText(file);
 }
 function exportCSVRange(ps,pe,withTransfers=true){
 const rows=[["Data","Descrição","Tipo","Categoria","Valor","Conta","Cartão","Forma de pagamento","Status","Parcela","Observação"]];
-const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
 const money=v=>((v||0)/100).toFixed(2).replace(".",",");
 const byDate=(a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id));
 const list=[...state.transactions].filter(t=>t.date>=ps&&t.date<=pe).sort(byDate);
@@ -2541,7 +2615,7 @@ rows.push([fmtDate(t.date), transferLabel(t), "Transferência", "",
 money(t.value), a?a.name:"", b?b.name:"", t.payMethod||"Transferência", "efetivada", "", t.note||""]);
 }
 });
-download(`lancamentos-${todayISO()}.csv`, "\uFEFF"+rows.map(r=>r.map(q).join(";")).join("\r\n"), "text/csv;charset=utf-8");
+download(`lancamentos-${todayISO()}.csv`, "\uFEFF"+rows.map(r=>r.map((v,i)=>([1,3,5,6,7,10].includes(i)?FinanceDataGuard.csvText:FinanceDataGuard.csvField)(v)).join(";")).join("\r\n"), "text/csv;charset=utf-8");
 toast(`CSV exportado (${list.length} lançamento(s)${trList.length?` + ${trList.length} transferência(s)`:""}).`);
 }
 function openCsvModal(){
@@ -2594,7 +2668,7 @@ foot:`<button class="btn btn-ghost" data-x>Cancelar</button><button class="btn b
 ov.querySelector("[data-x]").onclick=ov._close;
 ov.querySelector("[data-ok]").onclick=()=>{
 if(ov.querySelector("#wipe-input").value.trim()!=="APAGAR") return toast("Digite APAGAR para confirmar.","err");
-try{localStorage.removeItem(DB_KEY); localStorage.removeItem(AUTO_KEY); localStorage.removeItem("fluxo.lock.v1"); localStorage.removeItem("fluxo.unlocked");}catch(e){}
+try{localStorage.removeItem(DB_KEY); localStorage.removeItem(AUTO_KEY); localStorage.removeItem("fluxo.lock.v1"); localStorage.removeItem("fluxo.unlocked"); sessionStorage.removeItem("fluxo.unlocked");}catch(e){}
 location.hash=""; location.reload();
 };
 }});
@@ -2659,7 +2733,7 @@ function removeDemo(){
 confirmModal({title:"Remover dados de exemplo", danger:true, okLabel:"Remover tudo",
 msg:"Isto apaga <b>todos</b> os dados atuais (exemplo + o que você criou) e deixa o sistema zerado, mantendo apenas as categorias padrão.",
 onOk:()=>{ const theme=state.settings.theme; state=defaultState(); state.settings.theme=theme; state.initialized=true;
-save(); render(); toast("Dados de exemplo removidos."); }});
+if(!save())return; render(); toast("Dados de exemplo removidos."); }});
 }
 /* ---------- 11. Pesquisa global ---------- */
 function doSearch(q){
@@ -2762,8 +2836,8 @@ ob.innerHTML=`<div class="ob-card">
 <div class="ob-note">${icon("shield",13)} Dados 100% locais · exporte backups quando quiser</div>
 </div>`;
 document.body.appendChild(ob);
-$("#ob-start").onclick=()=>{ state.initialized=true; save(); ob.remove(); toast("Bem-vindo ao Fluxo! Cadastre sua primeira conta em “Contas e carteiras”."); };
-$("#ob-demo").onclick=()=>{ seedDemo(); state.initialized=true; save(); ob.remove(); render(); toast("Dados de exemplo carregados — remova-os em Configurações quando quiser."); };
+$("#ob-start").onclick=()=>{ state.initialized=true; if(!save())return; ob.remove(); toast("Bem-vindo ao Fluxo! Cadastre sua primeira conta em “Contas e carteiras”."); };
+$("#ob-demo").onclick=()=>{ seedDemo(); state.initialized=true; if(!save())return; ob.remove(); render(); toast("Dados de exemplo carregados — remova-os em Configurações quando quiser."); };
 }
 /* Delegação global */
 document.addEventListener("click", e=>{
@@ -2823,9 +2897,9 @@ msg:`Marcar <b>${items.length}</b> conta(s) como paga(s), totalizando <b>${fmtMo
 onOk:()=>{
 const needAcc = items.some(t=>t.cardId && !t.accountId);
 if(needAcc){
-accountPickModal(accId=>{ items.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); if(!t.accountId) t.accountId=accId; }); save(); render(); toast(`${items.length} conta(s) pagas.`); }, "Pagar com qual conta?");
+accountPickModal(accId=>{ items.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); if(!t.accountId) t.accountId=accId; }); if(!save())return; render(); toast(`${items.length} conta(s) pagas.`); }, "Pagar com qual conta?");
 } else {
-items.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); }); save(); render(); toast(`${items.length} conta(s) pagas.`);
+items.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); }); if(!save())return; render(); toast(`${items.length} conta(s) pagas.`);
 }
 }});
 break; }
@@ -2837,7 +2911,7 @@ if(!pend.length){ toast("Nenhuma receita pendente entre as selecionadas.","warn"
 const total = pend.reduce((s,t)=>s+t.value,0);
 confirmModal({title:"Receber receitas selecionadas", okLabel:`Receber ${pend.length}`,
 msg:`Marcar <b>${pend.length}</b> receita(s) selecionada(s) como recebida(s), totalizando <b>${fmtMoney(total)}</b>?${pend.length<ids.size?`<br><span style="color:var(--ink2)">(${ids.size-pend.length} já recebida(s) serão ignoradas.)</span>`:""}`,
-onOk:()=>{ pend.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); }); save(); render(); toast(`${pend.length} receita(s) recebida(s).`); }});
+onOk:()=>{ pend.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); }); if(!save())return; render(); toast(`${pend.length} receita(s) recebida(s).`); }});
 break; }
 case "pend-sel": {
 const ids = new Set([...ui.sel.receitas].filter(id=>state.transactions.some(t=>t.id===id)));
@@ -2847,7 +2921,7 @@ if(!paid.length){ toast("Nenhuma receita recebida entre as selecionadas.","warn"
 const total = paid.reduce((s,t)=>s+t.value,0);
 confirmModal({title:"Marcar como pendentes", okLabel:`Marcar ${paid.length}`,
 msg:`Voltar <b>${paid.length}</b> receita(s) selecionada(s) para <b>pendente</b>, totalizando <b>${fmtMoney(total)}</b>?<br><span style="color:var(--ink2)">O valor sai do saldo da conta até ser recebida novamente.${paid.length<ids.size?` (${ids.size-paid.length} já pendente(s) serão ignoradas.)`:""}</span>`,
-onOk:()=>{ paid.forEach(t=>{ t.status="pendente"; delete t.paidDate; }); save(); render(); toast(`${paid.length} receita(s) marcada(s) como pendente(s).`); }});
+onOk:()=>{ paid.forEach(t=>{ t.status="pendente"; delete t.paidDate; }); if(!save())return; render(); toast(`${paid.length} receita(s) marcada(s) como pendente(s).`); }});
 break; }
 case "pay-sel": {
 const ids = new Set([...ui.sel.contas].filter(id=>state.transactions.some(t=>t.id===id)));
@@ -2860,9 +2934,9 @@ confirmModal({title:"Pagar contas selecionadas", okLabel:`Pagar ${openSel.length
 msg:`Marcar <b>${openSel.length}</b> conta(s) selecionada(s) como paga(s), totalizando <b>${fmtMoney(total)}</b>?${openSel.length<ids.size?`<br><span style="color:var(--ink2)">(${ids.size-openSel.length} já paga(s) serão ignoradas.)</span>`:""}`,
 onOk:()=>{
 if(needAcc){
-accountPickModal(accId=>{ openSel.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); if(!t.accountId) t.accountId=accId; }); save(); render(); toast(`${openSel.length} conta(s) paga(s).`); }, "Pagar com qual conta?");
+accountPickModal(accId=>{ openSel.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); if(!t.accountId) t.accountId=accId; }); if(!save())return; render(); toast(`${openSel.length} conta(s) paga(s).`); }, "Pagar com qual conta?");
 } else {
-openSel.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); }); save(); render(); toast(`${openSel.length} conta(s) paga(s).`);
+openSel.forEach(t=>{ t.status="pago"; t.paidDate=todayISO(); }); if(!save())return; render(); toast(`${openSel.length} conta(s) paga(s).`);
 }
 }});
 break; }
@@ -2874,10 +2948,10 @@ if(!paidSel.length){ toast("Nenhuma conta paga entre as selecionadas.","warn"); 
 const total = paidSel.reduce((s,t)=>s+t.value,0);
 confirmModal({title:"Reabrir contas selecionadas", okLabel:`Reabrir ${paidSel.length}`,
 msg:`Voltar <b>${paidSel.length}</b> conta(s) selecionada(s) para <b>pendente</b>, totalizando <b>${fmtMoney(total)}</b>?<br><span style="color:var(--ink2)">O valor sai do saldo da conta até ser paga novamente.${paidSel.length<ids.size?` (${ids.size-paidSel.length} já pendente(s) serão ignoradas.)`:""}</span>`,
-onOk:()=>{ paidSel.forEach(t=>{ t.status="pendente"; delete t.paidDate; }); save(); render(); toast(`${paidSel.length} conta(s) reaberta(s).`); }});
+onOk:()=>{ paidSel.forEach(t=>{ t.status="pendente"; delete t.paidDate; }); if(!save())return; render(); toast(`${paidSel.length} conta(s) reaberta(s).`); }});
 break; }
 case "rec-edit": { const r=state.recurrences.find(x=>x.id===id); if(r) openRecurrenceModal(r); break; }
-case "rec-toggle": { const r=state.recurrences.find(x=>x.id===id); if(r){ r.active=!r.active; if(r.active){ if(!r.nextDate) r.nextDate=todayISO(); materializeRecurrence(r); } save(); render(); toast(r.active?"Recorrência retomada.":"Recorrência pausada.","warn"); } break; }
+case "rec-toggle": { const r=state.recurrences.find(x=>x.id===id); if(r){ r.active=!r.active; if(r.active){ if(!r.nextDate) r.nextDate=todayISO(); materializeRecurrence(r); } if(!save())return; render(); toast(r.active?"Recorrência retomada.":"Recorrência pausada.","warn"); } break; }
 case "rec-del": { const r=state.recurrences.find(x=>x.id===id); if(!r) break;
 const futureN=state.transactions.filter(t=>t.recurrenceId===id&&t.date>=todayISO()).length;
 const ov=openModal({title:"Excluir recorrência", body:`<p style="font-size:14px;color:var(--ink2);line-height:1.6">Excluir <b>${esc(r.desc)}</b>?<br>Há <b>${futureN}</b> lançamento(s) futuro(s) já gerado(s) por ela. Escolha o que fazer:</p>`,
@@ -2885,10 +2959,10 @@ foot:`<button class="btn btn-ghost" data-x>Cancelar</button>
 <button class="btn btn-ghost" data-keep>Excluir só a recorrência</button>
 <button class="btn btn-danger" data-all>${icon("trash",14)} Excluir + lançamentos futuros</button>`});
 ov.querySelector("[data-x]").onclick=ov._close;
-ov.querySelector("[data-keep]").onclick=()=>{ state.recurrences=state.recurrences.filter(x=>x.id!==id); save(); ov._close(); render(); toast("Recorrência excluída."); };
+ov.querySelector("[data-keep]").onclick=()=>{ state.recurrences=state.recurrences.filter(x=>x.id!==id); if(!save())return; ov._close(); render(); toast("Recorrência excluída."); };
 ov.querySelector("[data-all]").onclick=()=>{ state.recurrences=state.recurrences.filter(x=>x.id!==id);
 state.transactions=state.transactions.filter(t=>!(t.recurrenceId===id&&t.date>=todayISO()));
-save(); ov._close(); render(); toast("Recorrência e lançamentos futuros excluídos."); };
+if(!save())return; ov._close(); render(); toast("Recorrência e lançamentos futuros excluídos."); };
 break; }
 case "card-detail": { const c=cardById(id); if(c) openCardDetail(c); break; }
 case "card-edit": { const c=cardById(id); if(c) openCardModal(c); break; }
@@ -2897,7 +2971,7 @@ const n=state.transactions.filter(t=>t.cardId===id).length;
 confirmModal({title:"Excluir cartão", danger:true, okLabel:"Excluir cartão",
 msg:`Excluir <b>${esc(c.name)}</b>?${n?`<br><b>${n} lançamento(s)</b> vinculados a este cartão também serão excluídos.`:""}`,
 onOk:()=>{ state.cards=state.cards.filter(x=>x.id!==id);
-state.transactions=state.transactions.filter(t=>t.cardId!==id); save(); render(); toast("Cartão excluído."); }});
+state.transactions=state.transactions.filter(t=>t.cardId!==id); if(!save())return; render(); toast("Cartão excluído."); }});
 break; }
 case "acc-edit": { const a=accById(id); if(a) openAccountModal(a); break; }
 case "acc-del": {
@@ -2908,7 +2982,7 @@ const linkedTransf=state.transfers.filter(t=>t.from===id||t.to===id);
 if(!linked.length && !linkedRecs.length && !linkedTransf.length){
 confirmModal({title:"Excluir conta", danger:true, okLabel:"Excluir",
 msg:`Excluir <b>${esc(a.name)}</b>?`,
-onOk:()=>{ state.accounts=state.accounts.filter(x=>x.id!==id); save(); render(); toast("Conta excluída."); }});
+onOk:()=>{ state.accounts=state.accounts.filter(x=>x.id!==id); if(!save())return; render(); toast("Conta excluída."); }});
 break;
 }
 const ov=openModal({
@@ -2940,7 +3014,7 @@ state.recurrences=state.recurrences.filter(r=>r.accountId!==id);
 state.transfers=state.transfers.filter(t=>t.from!==id&&t.to!==id);
 ui.sel.lancT.clear();
 state.accounts=state.accounts.filter(x=>x.id!==id);
-save(); ov._close(); render(); toast("Conta e dados vinculados excluídos.");
+if(!save())return; ov._close(); render(); toast("Conta e dados vinculados excluídos.");
 };
 break; }
 case "cat-edit": { const c=catById(id); if(c) openCategoryModal(c); break; }
@@ -2951,7 +3025,7 @@ case "print": window.print(); break;
 case "wipe": wipeAll(); break;
 case "demo-load": confirmModal({title:"Carregar dados de exemplo", okLabel:"Carregar",
 msg:"Será criado um cenário fictício (salário, aluguel, cartões, parcelas). Você pode removê-lo depois em Configurações.",
-onOk:()=>{ seedDemo(); save(); render(); toast("Dados de exemplo carregados."); }}); break;
+onOk:()=>{ seedDemo(); if(!save())return; render(); toast("Dados de exemplo carregados."); }}); break;
 case "demo-remove": removeDemo(); break;
 case "lock-now": setLocked(); location.replace("login.html"); break;
 case "lock-create": openLockModal(false); break;
@@ -3004,7 +3078,7 @@ if(typing) return;
 if(e.key==="/"){ e.preventDefault(); $("#global-search").focus(); }
 if(e.key.toLowerCase()==="n"){ e.preventDefault(); openQuickModal(); }
 });
-$("#btn-theme").addEventListener("click", ()=>{ state.settings.theme=state.settings.theme==="dark"?"light":"dark"; applyTheme(); save(); });
+$("#btn-theme").addEventListener("click", ()=>{ state.settings.theme=state.settings.theme==="dark"?"light":"dark"; applyTheme(); if(!save())return; });
 $("#btn-menu").addEventListener("click", ()=>{ $("#sidebar").classList.toggle("open"); $("#scrim").classList.toggle("on"); });
 $("#scrim").addEventListener("click", closeDrawer);
 $("#btn-new-top").addEventListener("click", openQuickModal);
@@ -3082,25 +3156,46 @@ $("#fab").innerHTML=icon("plus",24);
 buildNav();
 applyTheme();
 paintLockButton();
-materializeAll(); save();
-runAudit(); // Run data integrity audit
-if(!state.initialized) onboarding();
+if(!unreadableLedger){materializeAll();runAudit();persist(state);}
+else toast("Não foi possível ler seus dados locais. O original foi preservado. Restaure um backup em Configurações.","err");
+if(!state.initialized&&!unreadableLedger) onboarding();
 if(!location.hash) location.hash="#/dashboard";
 render();
 })();
 </script>
-<!-- ============================================================
-     Assistente de IA (Fluxo) — ACESSO DESATIVADO temporariamente.
-     Nada foi apagado: toda a lógica continua intacta em
-     ai.js · agente.js · memoria.js · relatorio-pdf.js · ai.css.
-     Este bloco era o único ponto de entrada da IA na página (é o
-     ai.js quem cria o botão flutuante e o painel do chat).
-     Para reativar o assistente no site: descomente as 4 linhas
-     abaixo e o <link> do ai.css no <head>, e publique de novo.
-     ============================================================ -->
-<!-- <script src="relatorio-pdf.js"></script> -->
-<!-- <script src="memoria.js"></script> -->
-<!-- <script src="agente.js"></script> -->
-<!-- <script src="ai.js"></script> -->
+<script src="finance-assistant-parser.js"></script>
+<script src="finance-assistant-controller.js"></script>
+<script src="finance-assistant-ledger.js"></script>
+<script src="finance-assistant-ui.js"></script>
+<script>
+(function mountAssistant(){
+  if(!window.FluxoFinanceParser||!window.FluxoAssistantController||!window.FluxoAssistantUI||!window.FluxoAssistantLedger)return;
+  const allowed=()=>!unreadableLedger&&(!lockGet()||isUnlocked());
+  const read=()=>{
+    const persisted=localStorage.getItem(DB_KEY);
+    return {today:todayISO(),currency:state.settings.currency,locked:!allowed(),revision:persisted,
+      accounts:state.accounts.map(({name})=>({name})),
+      cards:state.cards.filter(c=>c.active!==false).map(({name})=>({name})),
+      categories:state.categories.map(({name,type})=>({name,type}))};
+  };
+  const commit=(actions,expected)=>{
+    if(!allowed()||state.settings.currency!=="BRL")return {ok:false,message:"Abra uma sessão desbloqueada em reais e tente novamente."};
+    const current=localStorage.getItem(DB_KEY);
+    if(current!==expected || current!==lastRaw || (current!==null && current!==JSON.stringify(state)))return {ok:false,message:"Os dados mudaram. Recarregue a página e confira antes de repetir."};
+    let draft;
+    try{draft=window.FluxoAssistantLedger.stage(state,actions,{today:todayISO(),id:()=>crypto.randomUUID()});}
+    catch(e){return {ok:false,message:e.message+" Nada foi salvo."};}
+    if(!persist(draft))return {ok:false,message:"O navegador não conseguiu gravar os dados. Nada foi salvo."};
+    state=draft;
+    try{render();}catch(e){console.error("Falha ao atualizar a tela",e); return {ok:true,message:"Dados salvos neste navegador. Recarregue a página para atualizar a tela."};}
+    return {ok:true,message:actions.length===1?"Cadastro salvo neste navegador.":actions.length+" cadastros salvos neste navegador."};
+  };
+  const controller=window.FluxoAssistantController.create({parse:window.FluxoFinanceParser.parse,read,commit});
+  const ui=window.FluxoAssistantUI.mount({onMessage:controller.send,onConfirm:controller.confirm,onCancel:controller.cancel,canUse:allowed});
+  window.addEventListener("storage",e=>{
+    if(e.key===DB_KEY||e.key===LOCK_KEY){controller.reset(); if(ui?.isOpen?.()) ui.close();}
+  });
+})();
+</script>
 </body>
 </html>
