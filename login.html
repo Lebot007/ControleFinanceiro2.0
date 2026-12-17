@@ -2,6 +2,7 @@
 <html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-h18TalIeNWYA3S+DkGPAzFKfit+AILxNpjNjdA7Pyek=' 'sha256-hg4kD7c5I1lxIKBLblcBGooJRQoUW5TEPfRjOIloHrY='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <style>html{background:#f1f3ee;color-scheme:light}html[data-theme="dark"]{background:#0c1310;color-scheme:dark}</style>
 <script>
 try{
@@ -133,7 +134,7 @@ const EYEOFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stro
 const LOCK_KEY = "fluxo.lock.v1", UNLOCK_KEY = "fluxo.unlocked";
 function lockGet(){ try{ const r = localStorage.getItem(LOCK_KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
 function lockSet(o){ localStorage.setItem(LOCK_KEY, JSON.stringify(o)); }
-const setUnlocked = () => localStorage.setItem(UNLOCK_KEY, "1");
+const setUnlocked = () => {const current=lockGet(); if(current?.hash) sessionStorage.setItem(UNLOCK_KEY,current.hash);};
 async function sha256hex(str){
 const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
 return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -162,6 +163,7 @@ try{ const st = JSON.parse(localStorage.getItem("fluxo.v1")||"null");
 if(st && st.settings && st.settings.theme==="dark") document.documentElement.dataset.theme="dark"; }catch(e){}
 
 const lock = lockGet();
+let recoveryProof=null, recoveryAttempt=0, busy=false;
 if(!lock){ location.replace("index.html"); }
 else { $("#lk-name").textContent = lock.user || "Usuário"; }
 
@@ -178,21 +180,24 @@ b.setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha"); };
 // Login
 $("#f-login").addEventListener("submit", async e=>{
 e.preventDefault();
-if(await checkPassword(lock, $("#lk-pass").value)){ setUnlocked(); location.replace("index.html"); }
+if(lock&&await checkPassword(lock, $("#lk-pass").value)&&lockGet()?.hash===lock.hash){ setUnlocked(); location.replace("index.html"); }
 else { $("#lk-err").hidden = false; $("#lk-pass").value=""; $("#lk-pass").focus(); }
 });
 
 // Esqueci minha senha
 $("#btn-forgot").onclick = ()=>{ $("#panel-forgot").hidden = false; $("#btn-forgot").hidden = true; $("#f-login").hidden = true; };
-$("#btn-back").onclick = ()=>{ $("#panel-forgot").hidden = true; $("#btn-forgot").hidden = false; $("#f-login").hidden = false; };
+$("#btn-back").onclick = ()=>{ recoveryProof=null; recoveryAttempt++; $("#panel-forgot").hidden = true; $("#btn-forgot").hidden = false; $("#f-login").hidden = false; };
 $("#lk-file").addEventListener("change", e=>{
 const f = e.target.files[0]; if(!f) return;
+const attempt=++recoveryAttempt; recoveryProof=null;
+if(f.size>16384){$("#file-err").hidden=false;return;}
 const rd = new FileReader();
 rd.onload = async ()=>{
 try{
 const obj = JSON.parse(rd.result);
-if(!obj || !obj.meta || obj.meta.kind !== "chave-de-recuperacao" || !obj.token) throw 0;
-if(!(await verifyRecovery(lock, obj.token))) throw 0;
+if(!obj || obj.meta?.app!=="fluxo" || obj.meta.kind!=="chave-de-recuperacao" || !/^[a-f0-9]{48}$/.test(obj.token)) throw 0;
+if(!lock || !(await verifyRecovery(lock,obj.token)) || lockGet()?.recHash!==lock.recHash || attempt!==recoveryAttempt) throw 0;
+recoveryProof={recHash:lock.recHash,until:Date.now()+300000};
 $("#panel-forgot").hidden = true;
 $("#panel-newpass").hidden = false;
 }catch(err){ $("#file-err").hidden = false; }
@@ -205,23 +210,32 @@ const p1 = $("#lk-new1").value, p2 = $("#lk-new2").value;
 const err = $("#np-err");
 if(p1.length < 4){ err.textContent = "A senha precisa de pelo menos 4 caracteres."; err.hidden=false; return; }
 if(p1 !== p2){ err.textContent = "As senhas não conferem."; err.hidden=false; return; }
-const { lock: nl, token } = await buildLock(lock.user, p1);
+if(busy||!recoveryProof||Date.now()>=recoveryProof.until||lockGet()?.recHash!==recoveryProof.recHash){
+err.textContent="Valide a chave de recuperação novamente."; err.hidden=false; return;
+}
+const proof=recoveryProof; recoveryProof=null;busy=true;
+try{
+const { lock: nl, token }=await buildLock(lock.user,p1);
+if(lockGet()?.recHash!==proof.recHash||Date.now()>=proof.until)throw Error("Chave não está mais válida.");
 lockSet(nl);
 download("fluxo-chave-recuperacao.json", recoveryContent(token), "application/json");
 setUnlocked();
 location.replace("index.html");
+}catch(e){err.textContent="Não foi possível redefinir a senha. Valide a chave novamente.";err.hidden=false;}finally{busy=false;}
 });
 
 /* ----- Reset total (sem chave e sem senha) ----- */
-$("#btn-reset").onclick = ()=>{ $("#panel-forgot").hidden = true; $("#panel-reset").hidden = false; };
+$("#btn-reset").onclick = ()=>{ recoveryProof=null; recoveryAttempt++; $("#panel-forgot").hidden = true; $("#panel-reset").hidden = false; };
 $("#btn-reset-back").onclick = ()=>{ $("#panel-reset").hidden = true; $("#panel-forgot").hidden = false; };
 $("#lk-reset").addEventListener("input", ()=>{ $("#btn-reset-ok").disabled = $("#lk-reset").value.trim() !== "APAGAR"; });
 $("#btn-reset-ok").onclick = ()=>{
+if($("#panel-reset").hidden||$("#lk-reset").value.trim()!=="APAGAR")return;
 try{
 localStorage.removeItem("fluxo.v1");
 localStorage.removeItem("fluxo.autobackup");
 localStorage.removeItem("fluxo.lock.v1");
 localStorage.removeItem("fluxo.unlocked");
+sessionStorage.removeItem("fluxo.unlocked");
 }catch(e){}
 location.replace("index.html");
 };
