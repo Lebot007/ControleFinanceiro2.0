@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const {create}=require('../finance-assistant-controller.js');
+let rev=0, saved=0, locked=false, t=0;
+const account={name:'criar_conta',args:{nome:'Banco Verde',tipo:'corrente',saldo_inicial:12.34}};
+let out={kind:'action',actions:[account]};
+const app=create({parse:()=>out,read:()=>({accounts:[],cards:[],categories:[],today:'2026-12-17',revision:rev,locked}),commit:()=>{saved++;rev++;return {ok:true}},now:()=>t,token:()=>'token-'+rev+'-'+t});
+const first=app.send('cadastre');
+assert.ok(first.preview); assert.equal(saved,0);
+app.confirm('wrong'); assert.equal(saved,0);
+app.confirm(first.preview.token); assert.equal(saved,1);
+app.confirm(first.preview.token); assert.equal(saved,1);
+const stale=app.send('cadastre'); rev++; app.confirm(stale.preview.token); assert.equal(saved,1);
+const expired=app.send('cadastre'); t+=900000; app.confirm(expired.preview.token); assert.equal(saved,1);
+const cancelled=app.send('cadastre'); app.cancel(); app.confirm(cancelled.preview.token); assert.equal(saved,1);
+const lock=app.send('cadastre'); locked=true; app.confirm(lock.preview.token); assert.equal(saved,1);
+locked=false; out={kind:'action',actions:[{name:'lancar_transacao',args:{valor:-1,descricao:'teste',tipo:'despesa'}}]};assert.equal(app.send('cadastre').preview,undefined);
+out={kind:'action',actions:[{name:'configuracao',args:{nome:'teste'}}]};assert.equal(app.send('cadastre').preview,undefined);
+console.log('Controller: confirmação, sessão, validade, revisão e tipos verificados');

@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const {stage}=require('../finance-assistant-ledger.js');
+const mk=(name,args)=>({name,args});
+const cfg={today:'2026-12-17',id:(()=>{let n=0;return()=>String(++n)})()};
+const initial={accounts:[],cards:[],categories:[{name:'Outros',type:'despesa',id:'out'}],transactions:[]};
+const account=mk('criar_conta',{nome:'Nubank',saldo_inicial:10.02,tipo:'digital'});
+const expense=mk('lancar_transacao',{tipo:'despesa',descricao:'Mercado',valor:19.35,conta:'Nubank',data:'2026-12-17',status:'pago'});
+const next=stage(initial,[account,expense],cfg);
+assert.equal(initial.accounts.length,0); assert.equal(initial.transactions.length,0);
+assert.equal(next.accounts[0].initial,1002);assert.equal(next.transactions[0].value,1935);
+assert.equal(next.transactions[0].accountId,next.accounts[0].id);
+assert.equal(next.transactions[0].categoryId,'out');
+assert.throws(()=>stage(next,[account],cfg),/já existe/i);
+assert.throws(()=>stage(next,[mk('transferir',{valor:10})],cfg),/não permitida/);
+assert.throws(()=>stage(next,[mk('lancar_transacao',{...expense.args,data:'2026-02-30'})],cfg),/Data/);
+assert.throws(()=>stage(initial,[expense],cfg),/Conta/);
+console.log('Ledger: centavos, datas, alvos, duplicidade, atomicidade e escopo verificados');
