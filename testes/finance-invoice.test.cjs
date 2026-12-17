@@ -18,7 +18,7 @@ function app(date=[2026,11,17,12]) {
     '#f-method':'Pix','#f-acc':'acc1','#f-note':''
   }).map(([key,value])=>[key,{value,style:{}}]));
   const fakeContext=vm.createContext({
-    Date:Calendar, state:{accounts:[{id:'acc1'}], categories:[{id:'cat1'}], transactions:[], cards:[]}, fields,
+    Date:Calendar,currencySymbol:()=>"R$", state:{accounts:[{id:'acc1'}], categories:[{id:'cat1'}], transactions:[], cards:[]}, fields,
     opt:()=>'', icon:()=>'', catOptions:()=>'', accOptions:()=>'', cardOptions:()=>'', methodOptions:()=>'',
     initMoney:()=>{}, setMoney:(field,value)=>{field.value=value;},getMoney:field=>field.value,setTimeout:()=>{},
     openModal:()=>({_close(){},querySelector(key){
